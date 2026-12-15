@@ -1,0 +1,2296 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027 맥체인수업 공동체 성경통독</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700;800&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+            serif: ['"Noto Serif KR"', 'serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .bible-serif {
+      font-family: 'Noto Serif KR', serif;
+    }
+    /* 3가지 읽기 테마 변수 */
+    .theme-light {
+      --bg-main: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-sub: #f1f5f9;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-color: #e2e8f0;
+      --accent-bg: #eef2ff;
+      --accent-text: #4338ca;
+    }
+    .theme-sepia {
+      --bg-main: #f4ecd8;
+      --bg-card: #fbf6e9;
+      --bg-sub: #ebe1c8;
+      --text-main: #3e3223;
+      --text-muted: #786752;
+      --border-color: #dfd3b8;
+      --accent-bg: #e7d8b5;
+      --accent-text: #6b4423;
+    }
+    .theme-dark {
+      --bg-main: #0f172a;
+      --bg-card: #1e293b;
+      --bg-sub: #334155;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border-color: #334155;
+      --accent-bg: #312e81;
+      --accent-text: #c7d2fe;
+    }
+    .themed-body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .themed-card {
+      background-color: var(--bg-card);
+      border-color: var(--border-color);
+      color: var(--text-main);
+    }
+    .themed-sub {
+      background-color: var(--bg-sub);
+      border-color: var(--border-color);
+    }
+    .themed-muted {
+      color: var(--text-muted);
+    }
+    .themed-border {
+      border-color: var(--border-color);
+    }
+    .themed-accent {
+      background-color: var(--accent-bg);
+      color: var(--accent-text);
+    }
+  </style>
+</head>
+<body class="themed-body theme-light min-h-screen flex flex-col">
+
+  <!-- 알림 토스트 컨테이너 -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- 숨겨진 복수 성경 파일 업로드 인풋 (.bdf / .txt multiple) -->
+  <input type="file" id="bible-file-input" accept=".bdf,.txt,text/plain,.BDF,.TXT" multiple class="hidden" />
+  <!-- 숨겨진 JSON 백업 복원 인풋 -->
+  <input type="file" id="json-restore-input" accept=".json" class="hidden" />
+
+  <!-- ==================== 1. 로그인 / 공동체 입장 화면 ==================== -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50 via-white to-amber-50">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-8">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-indigo-600 text-white text-2xl font-bold shadow-md mb-3">
+          📖
+        </div>
+        <div class="flex items-center justify-center gap-1.5 mb-2">
+          <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">52주 STEP 1~52</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">쉬운성경 내장</span>
+        </div>
+        <h1 class="text-2xl font-extrabold text-slate-900">2027 맥체인수업</h1>
+        <p class="text-sm text-slate-500 mt-1">공동체와 함께 읽고 나누는 365일 성경통독</p>
+      </div>
+
+      <!-- 기존 참가자 빠른 선택 -->
+      <div id="existing-users-section" class="mb-5 hidden">
+        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">최근 접속한 참가자</label>
+        <div id="existing-users-list" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- 로그인 폼 -->
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">참가자 이름</label>
+          <input type="text" id="login-name" required placeholder="예: 김은혜"
+            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">4자리 PIN 번호</label>
+            <input type="password" id="login-pin" maxlength="4" pattern="\d{4}" inputmode="numeric" required placeholder="0000"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 text-sm tracking-widest text-center font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">공동체 그룹 코드</label>
+            <input type="text" id="login-group" value="2027-MCHEYNE" required
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 text-xs font-bold text-center uppercase" />
+          </div>
+        </div>
+        <button type="submit"
+          class="w-full py-3.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-sm shadow-md transition">
+          공동체 입장하기
+        </button>
+      </form>
+
+      <div class="relative my-5">
+        <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+        <div class="relative flex justify-center text-xs"><span class="px-3 bg-white text-slate-400">또는 즉시 체험</span></div>
+      </div>
+
+      <button type="button" id="guest-login-btn"
+        class="w-full py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition flex items-center justify-center gap-2">
+        <span>✨ 바로 둘러보기 (게스트 즉시 체험)</span>
+      </button>
+
+      <p class="text-[11px] text-center text-slate-400 mt-5 leading-relaxed">
+        초대 링크(<code>?group=그룹코드</code>)로 접속 시 해당 공동체 방에 자동 연결됩니다.
+      </p>
+    </div>
+  </div>
+
+  <!-- ==================== 2. 메인 앱 컨테이너 ==================== -->
+  <div id="app-screen" class="hidden flex-1 flex flex-col max-w-4xl w-full mx-auto">
+
+    <!-- 상단 헤더 -->
+    <header class="sticky top-0 z-30 themed-card border-b px-3 sm:px-4 py-3 shadow-sm">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shrink-0 shadow-sm">
+            📖
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="font-extrabold text-sm sm:text-base truncate">2027 맥체인수업</h1>
+              <span id="header-group-badge" class="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full themed-accent">2027-MCHEYNE</span>
+              <span id="sync-status-dot" class="inline-block w-2 h-2 rounded-full bg-emerald-500" title="실시간 동기화 활성"></span>
+            </div>
+            <p class="text-xs themed-muted truncate">
+              <span id="header-user-name" class="font-bold">참가자</span>님 · 진도 <span id="header-progress-pct" class="font-extrabold text-indigo-600">0%</span>
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- 복수 .bdf/.txt 일괄 업로드 버튼 -->
+          <button type="button" onclick="triggerBibleUpload()"
+            class="px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+            title="쉬운성경 .bdf / .txt 파일 복수 선택 일괄 업로드">
+            <span>📖</span>
+            <span class="hidden md:inline">.bdf / .txt 성경 일괄 업로드</span>
+            <span class="md:hidden">성경 업로드</span>
+            <span id="bible-db-badge" class="px-1.5 py-0.2 rounded-full bg-emerald-800 text-[10px]">내장됨</span>
+          </button>
+
+          <!-- 초대 링크 복사 버튼 -->
+          <button type="button" onclick="copyInviteLink()"
+            class="px-2.5 py-2 rounded-xl themed-accent text-xs font-bold flex items-center gap-1 hover:opacity-85 transition"
+            title="공동체 초대 링크 복사">
+            <span>🔗</span>
+            <span class="hidden sm:inline">초대 링크</span>
+          </button>
+
+          <!-- 데이터 백업/관리 모달 -->
+          <button type="button" onclick="openDataModal()"
+            class="p-2 rounded-xl themed-sub border hover:opacity-80 text-xs font-bold transition" title="데이터 백업 및 성경 DB 관리">
+            ⚙️
+          </button>
+
+          <!-- 로그아웃 -->
+          <button type="button" onclick="logoutUser()"
+            class="p-2 rounded-xl themed-sub border hover:opacity-80 text-xs font-bold transition" title="사용자 전환">
+            🚪
+          </button>
+        </div>
+      </div>
+
+      <!-- 상단 3단 내비게이션 탭 -->
+      <nav class="grid grid-cols-3 gap-1.5 mt-3 p-1 rounded-2xl themed-sub">
+        <button type="button" id="nav-tab-today" onclick="switchMainTab('today')"
+          class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-indigo-600 shadow-sm">
+          📖 오늘의 말씀
+        </button>
+        <button type="button" id="nav-tab-schedule" onclick="switchMainTab('schedule')"
+          class="py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold themed-muted transition">
+          📅 전체 읽기표
+        </button>
+        <button type="button" id="nav-tab-community" onclick="switchMainTab('community')"
+          class="py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold themed-muted transition">
+          🤝 함께 읽는 사람들
+        </button>
+      </nav>
+    </header>
+
+    <!-- ==================== TAB 1: 오늘의 말씀 (성경 읽기 뷰어) ==================== -->
+    <main id="view-today" class="flex-1 p-4 space-y-4 pb-16">
+
+      <!-- 쉬운성경 DB 상태 및 복수 파일 업로드 안내 카드 -->
+      <div id="bible-status-banner" class="rounded-2xl p-3.5 border themed-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-2.5">
+          <span class="text-xl shrink-0">📚</span>
+          <div class="text-xs leading-relaxed">
+            <p class="font-bold" id="bible-status-title">쉬운성경 주요 본문이 기본 내장되어 즉시 읽으실 수 있습니다.</p>
+            <p class="themed-muted" id="bible-status-desc">보유하신 <code>.bdf</code> 또는 <code>.txt</code> 파일을 여러 개 한꺼번에 선택해 일괄 병합할 수 있습니다.</p>
+          </div>
+        </div>
+        <button type="button" onclick="triggerBibleUpload()"
+          class="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">
+          📖 .bdf / .txt 성경 일괄 업로드
+        </button>
+      </div>
+
+      <!-- Day 네비게이션 카드 -->
+      <section class="rounded-2xl p-4 border themed-card shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" onclick="changeDay(-1)"
+            class="px-3 py-2 rounded-xl themed-sub border text-xs font-bold hover:opacity-80 transition">
+            ◀ 이전 Day
+          </button>
+
+          <div class="text-center flex-1">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full themed-accent text-[11px] font-bold mb-1">
+              <span id="today-step-label">STEP 1 · 1주차</span>
+              <span>|</span>
+              <span id="today-date-label">2027.01.01 (금)</span>
+            </div>
+            <div class="flex items-center justify-center gap-2">
+              <h2 id="today-day-title" class="text-lg sm:text-xl font-extrabold">Day 1</h2>
+              <span id="today-completed-badge" class="hidden px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">✓ 완료됨</span>
+            </div>
+          </div>
+
+          <button type="button" onclick="changeDay(1)"
+            class="px-3 py-2 rounded-xl themed-sub border text-xs font-bold hover:opacity-80 transition">
+            다음 Day ▶
+          </button>
+        </div>
+
+        <!-- 빠른 Day 이동 바 -->
+        <div class="flex items-center gap-2 pt-1">
+          <select id="day-quick-select" onchange="selectDay(Number(this.value))"
+            class="flex-1 px-3 py-2 rounded-xl border themed-border themed-sub text-xs font-semibold focus:outline-none">
+          </select>
+          <button type="button" onclick="goToNextUnreadDay()"
+            class="px-3 py-2 rounded-xl themed-accent text-xs font-bold whitespace-nowrap hover:opacity-80 transition">
+            이어 읽기 →
+          </button>
+        </div>
+
+        <!-- 오늘의 범위 요약 & 장별 탭 버튼 -->
+        <div class="pt-2 border-t themed-border">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold themed-muted">오늘의 읽기 범위: <strong id="today-reading-text" class="text-indigo-600">벧전 1-4장</strong></span>
+            <span id="today-chapter-count" class="text-[11px] themed-muted">총 4장</span>
+          </div>
+          <div id="chapter-tabs-container" class="flex flex-wrap gap-1.5">
+            <!-- JS로 장별 탭 버튼 렌더링 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 읽기 도구 모음 (글자 크기 4단계 & 3가지 테마) -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border themed-card">
+        <div class="flex items-center gap-1">
+          <span class="text-[11px] font-bold themed-muted mr-1">글자</span>
+          <button type="button" onclick="setFontSize(0)" id="font-btn-0" class="px-2.5 py-1 rounded-lg text-xs border themed-border font-medium">작게</button>
+          <button type="button" onclick="setFontSize(1)" id="font-btn-1" class="px-2.5 py-1 rounded-lg text-xs border themed-border font-bold bg-indigo-600 text-white">보통</button>
+          <button type="button" onclick="setFontSize(2)" id="font-btn-2" class="px-2.5 py-1 rounded-lg text-xs border themed-border font-medium">크게</button>
+          <button type="button" onclick="setFontSize(3)" id="font-btn-3" class="px-2.5 py-1 rounded-lg text-xs border themed-border font-medium">아주 크게</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-bold themed-muted">테마</span>
+          <button type="button" onclick="setTheme('light')" class="w-6 h-6 rounded-full bg-white border-2 border-slate-300 shadow-xs" title="화이트 테마"></button>
+          <button type="button" onclick="setTheme('sepia')" class="w-6 h-6 rounded-full bg-[#f4ecd8] border-2 border-[#c8b896] shadow-xs" title="세피아 테마"></button>
+          <button type="button" onclick="setTheme('dark')" class="w-6 h-6 rounded-full bg-slate-800 border-2 border-slate-600 shadow-xs" title="다크 테마"></button>
+        </div>
+      </div>
+
+      <!-- 성경 본문 뷰어 카드 -->
+      <article class="rounded-2xl p-5 sm:p-7 border themed-card shadow-sm min-h-[300px]">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b themed-border">
+          <div>
+            <h3 id="viewer-chapter-heading" class="text-lg sm:text-xl font-extrabold">베드로전서 1장</h3>
+            <p id="viewer-version-label" class="text-xs themed-muted mt-0.5">쉬운성경 (Easy-to-Read Version)</p>
+          </div>
+          <div class="flex gap-1.5">
+            <button type="button" onclick="prevChapterTab()" class="px-2.5 py-1.5 rounded-lg themed-sub border text-xs font-bold hover:opacity-80">◀ 이전 장</button>
+            <button type="button" onclick="nextChapterTab()" class="px-2.5 py-1.5 rounded-lg themed-sub border text-xs font-bold hover:opacity-80">다음 장 ▶</button>
+          </div>
+        </div>
+
+        <!-- 구절 및 단락 소제목 렌더링 영역 -->
+        <div id="bible-verses-container" class="bible-serif space-y-3 leading-relaxed text-base">
+          <!-- 동적 렌더링 -->
+        </div>
+      </article>
+
+      <!-- Day 365 완독 축하 배너 (Day 365일 때 표시) -->
+      <div id="day-365-celebration" class="hidden rounded-3xl p-6 bg-gradient-to-r from-indigo-600 via-purple-600 to-amber-500 text-white shadow-lg text-center space-y-2">
+        <div class="text-3xl">👑🎉🙌</div>
+        <h3 class="text-xl font-extrabold">할렐루야! 2027 맥체인수업 365일 대장정 완독!</h3>
+        <p class="text-xs sm:text-sm opacity-95 leading-relaxed">
+          한 해 동안 말씀과 동행하며 66권의 은혜를 완주하신 것을 진심으로 축하드립니다. 주님께 모든 영광을 올려드립니다!
+        </p>
+      </div>
+
+      <!-- 읽기 완료 및 묵상 나눔 섹션 -->
+      <section class="rounded-2xl p-5 border themed-card shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h4 class="font-extrabold text-base">오늘의 말씀 완료 및 묵상 나눔</h4>
+            <p class="text-xs themed-muted">완료 체크 시 공동체 리더보드와 실시간 피드에 반영됩니다.</p>
+          </div>
+          <button type="button" id="toggle-complete-btn" onclick="toggleDayComplete()"
+            class="px-5 py-3 rounded-xl font-bold text-sm shadow-sm transition flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white">
+            <span>✅ 오늘 말씀 읽기 완료</span>
+          </button>
+        </div>
+
+        <div class="space-y-2.5 pt-2 border-t themed-border">
+          <label for="reflection-input" class="block text-xs font-bold themed-muted">오늘의 묵상 한 줄 노트</label>
+          <textarea id="reflection-input" rows="2" placeholder="오늘 말씀을 통해 받은 은혜나 기도 제목을 공동체와 나누어보세요..."
+            class="w-full p-3 rounded-xl border themed-border themed-sub text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input type="checkbox" id="share-community-checkbox" checked
+                class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-xs font-semibold">공동체 피드에 함께 공유하기</span>
+            </label>
+            <button type="button" onclick="saveReflection()"
+              class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
+              묵상 저장 및 공유
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== TAB 2: 전체 읽기표 (52주 STEP) ==================== -->
+    <main id="view-schedule" class="hidden flex-1 p-4 space-y-4 pb-16">
+      <!-- 상단 진도 요약 카드 -->
+      <section class="rounded-2xl p-5 border themed-card shadow-sm">
+        <div class="grid grid-cols-3 gap-3 text-center mb-4">
+          <div class="p-3 rounded-xl themed-sub">
+            <p class="text-[11px] themed-muted font-bold">전체 진도율</p>
+            <p id="sched-stat-pct" class="text-xl sm:text-2xl font-extrabold text-indigo-600 mt-0.5">0.0%</p>
+          </div>
+          <div class="p-3 rounded-xl themed-sub">
+            <p class="text-[11px] themed-muted font-bold">완료한 일수</p>
+            <p class="text-xl sm:text-2xl font-extrabold mt-0.5"><span id="sched-stat-done">0</span><span class="text-xs font-normal themed-muted">/365일</span></p>
+          </div>
+          <div class="p-3 rounded-xl themed-sub">
+            <p class="text-[11px] themed-muted font-bold">연속 읽기</p>
+            <p class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-0.5"><span id="sched-stat-streak">0</span>일 🔥</p>
+          </div>
+        </div>
+        <div class="w-full h-3 rounded-full themed-sub overflow-hidden">
+          <div id="sched-progress-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </section>
+
+      <!-- 검색 및 필터 -->
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input type="text" id="schedule-search-input" oninput="renderScheduleList()"
+          placeholder="성경 권명(예: 창세기, 막, 시편) 또는 Day 번호 검색..."
+          class="flex-1 px-4 py-2.5 rounded-xl border themed-border themed-card text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <select id="schedule-filter-select" onchange="renderScheduleList()"
+          class="px-3 py-2.5 rounded-xl border themed-border themed-card text-xs font-bold">
+          <option value="all">전체 52주 보기</option>
+          <option value="unread">미완료 일정만 보기</option>
+          <option value="completed">완료한 일정만 보기</option>
+        </select>
+      </div>
+
+      <!-- 52주 STEP 아코디언 목록 -->
+      <div id="schedule-steps-container" class="space-y-3">
+        <!-- JS로 STEP 1 ~ 52 렌더링 -->
+      </div>
+    </main>
+
+    <!-- ==================== TAB 3: 함께 읽는 사람들 (공동체 공유 현황) ==================== -->
+    <main id="view-community" class="hidden flex-1 p-4 space-y-4 pb-16">
+      <!-- 공동체 요약 및 초대 링크 카드 -->
+      <section class="rounded-2xl p-5 border themed-card shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-extrabold text-base">공동체 실시간 통독 현황</h2>
+            <p class="text-xs themed-muted">그룹 코드: <span id="comm-group-code" class="font-extrabold text-indigo-600">2027-MCHEYNE</span></p>
+          </div>
+          <button type="button" onclick="copyInviteLink()"
+            class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5">
+            <span>🔗 초대 링크 복사하기</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="p-3 rounded-xl themed-sub">
+            <p class="text-[11px] themed-muted font-bold">총 참여자</p>
+            <p id="comm-total-members" class="text-xl font-extrabold mt-0.5">0명</p>
+          </div>
+          <div class="p-3 rounded-xl themed-sub">
+            <p class="text-[11px] themed-muted font-bold">공동체 평균 진도</p>
+            <p id="comm-avg-progress" class="text-xl font-extrabold text-indigo-600 mt-0.5">0%</p>
+          </div>
+          <div class="p-3 rounded-xl themed-sub">
+            <p class="text-[11px] themed-muted font-bold">오늘 읽기 참여</p>
+            <p id="comm-today-done" class="text-xl font-extrabold text-emerald-600 mt-0.5">0명</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 참가자별 진도율 리더보드 -->
+      <section class="rounded-2xl p-5 border themed-card shadow-sm space-y-3">
+        <h3 class="font-extrabold text-sm">참가자별 통독 진도율 리더보드</h3>
+        <div id="community-members-list" class="space-y-3">
+          <!-- 동적 렌더링 -->
+        </div>
+      </section>
+
+      <!-- 실시간 은혜 나눔 피드 -->
+      <section class="rounded-2xl p-5 border themed-card shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-extrabold text-sm">실시간 읽기 완료 · 묵상 나눔 피드</h3>
+          <span class="text-[11px] themed-muted">🙏 아멘으로 서로 응원해요</span>
+        </div>
+        <div id="community-feed-list" class="space-y-3">
+          <!-- 동적 렌더링 -->
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== 데이터 백업 / 성경 DB 관리 모달 ==================== -->
+  <div id="data-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl themed-card border p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-lg">성경 DB 및 데이터 관리</h3>
+        <button type="button" onclick="closeDataModal()" class="w-8 h-8 rounded-full themed-sub flex items-center justify-center text-sm font-bold">✕</button>
+      </div>
+
+      <!-- 쉬운성경 IndexedDB 관리 -->
+      <div class="p-4 rounded-2xl themed-sub space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold">📖 쉬운성경 병합 DB 상태</span>
+          <span id="modal-bible-count" class="text-xs font-extrabold text-emerald-600">내장 본문 로드됨</span>
+        </div>
+        <p class="text-xs themed-muted leading-relaxed">
+          <code>koreasy1.bdf</code>, <code>koreasy2.bdf</code> 등 여러 개의 <code>.bdf</code> / <code>.txt</code> 파일을 한 번에 선택하면 기존 본문과 자동 병합되어 IndexedDB에 영구 저장됩니다.
+        </p>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="triggerBibleUpload(); closeDataModal();"
+            class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+            📂 .bdf / .txt 복수 업로드
+          </button>
+          <button type="button" onclick="clearBibleIndexedDB()"
+            class="py-2.5 px-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold transition">
+            추가 DB 초기화
+          </button>
+        </div>
+      </div>
+
+      <!-- 내 통독 진도 JSON 백업 및 복원 -->
+      <div class="p-4 rounded-2xl themed-sub space-y-2.5">
+        <span class="block text-xs font-extrabold">💾 내 통독 진도 · 묵상 노트 백업/복원</span>
+        <p class="text-xs themed-muted leading-relaxed">
+          현재까지 체크한 읽기 진도와 묵상 노트를 JSON 파일로 내려받거나 복원할 수 있습니다.
+        </p>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="exportUserDataJSON()"
+            class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+            ⬇️ JSON 내보내기
+          </button>
+          <button type="button" onclick="document.getElementById('json-restore-input').click()"
+            class="flex-1 py-2.5 px-3 rounded-xl themed-card border text-xs font-bold transition">
+            ⬆️ JSON 불러오기
+          </button>
+        </div>
+      </div>
+
+      <button type="button" onclick="closeDataModal()"
+        class="w-full py-3 rounded-xl themed-sub font-bold text-xs">
+        닫기
+      </button>
+    </div>
+  </div>
+
+  <!-- 복수 파일 파싱 진행 오버레이 -->
+  <div id="loading-overlay" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 max-w-xs w-full text-center space-y-3 shadow-2xl">
+      <div class="w-10 h-10 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+      <h4 class="font-extrabold text-slate-900 text-base">쉬운성경 일괄 병합 중...</h4>
+      <p id="loading-status-text" class="text-xs text-slate-500 leading-relaxed">선택하신 .bdf / .txt 파일들의 인코딩을 감지하고 본문을 병합하고 있습니다.</p>
+    </div>
+  </div>
+
+  <!-- Firebase 모듈 (실시간 공동체 동기화 지원 + 로컬/BroadcastChannel 자동 폴백) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.cloudSync = {
+      enabled: false,
+      db: null,
+      auth: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'mcheyne-2027-community',
+      unsubMembers: null,
+      unsubFeeds: null
+    };
+
+    async function initCloudFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) return;
+        const firebaseConfig = typeof __firebase_config === 'string'
+          ? JSON.parse(__firebase_config)
+          : __firebase_config;
+        if (!firebaseConfig || !firebaseConfig.apiKey) return;
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        window.cloudSync.enabled = true;
+        window.cloudSync.db = db;
+        window.cloudSync.auth = auth;
+
+        window.cloudSync.pushUser = async (userObj) => {
+          if (!window.cloudSync.enabled || !auth.currentUser) return;
+          const safeId = encodeURIComponent(`${userObj.group}_${userObj.name}`);
+          const ref = doc(db, 'artifacts', window.cloudSync.appId, 'public', 'data', 'mcheyne_members', safeId);
+          await setDoc(ref, {
+            id: userObj.id,
+            name: userObj.name,
+            group: userObj.group,
+            completedDays: userObj.completedDays || [],
+            currentDay: userObj.currentDay || 1,
+            lastActive: new Date().toISOString()
+          }, { merge: true });
+        };
+
+        window.cloudSync.pushFeed = async (feedObj) => {
+          if (!window.cloudSync.enabled || !auth.currentUser) return;
+          const ref = doc(db, 'artifacts', window.cloudSync.appId, 'public', 'data', 'mcheyne_feeds', feedObj.id);
+          await setDoc(ref, feedObj, { merge: true });
+        };
+
+        window.cloudSync.subscribeGroup = (groupCode, onMembersUpdate, onFeedsUpdate) => {
+          if (!window.cloudSync.enabled || !auth.currentUser) return;
+          if (window.cloudSync.unsubMembers) window.cloudSync.unsubMembers();
+          if (window.cloudSync.unsubFeeds) window.cloudSync.unsubFeeds();
+
+          const membersCol = collection(db, 'artifacts', window.cloudSync.appId, 'public', 'data', 'mcheyne_members');
+          window.cloudSync.unsubMembers = onSnapshot(membersCol, (snap) => {
+            const list = [];
+            snap.forEach(d => {
+              const data = d.data();
+              if (data.group === groupCode) list.push(data);
+            });
+            onMembersUpdate(list);
+          }, (err) => console.warn('Members snapshot warning:', err));
+
+          const feedsCol = collection(db, 'artifacts', window.cloudSync.appId, 'public', 'data', 'mcheyne_feeds');
+          window.cloudSync.unsubFeeds = onSnapshot(feedsCol, (snap) => {
+            const list = [];
+            snap.forEach(d => {
+              const data = d.data();
+              if (data.group === groupCode) list.push(data);
+            });
+            list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            onFeedsUpdate(list);
+          }, (err) => console.warn('Feeds snapshot warning:', err));
+        };
+
+        if (window.onCloudReady) window.onCloudReady();
+      } catch (e) {
+        console.warn('로컬/브로드캐스트 동기화 모드로 동작합니다:', e);
+      }
+    }
+
+    initCloudFirebase();
+  </script>
+
+  <script>
+    /* ==========================================================================
+       1. 성경 66권 메타데이터 (표준 약어 -> 전체 이름, 권번호, 장수 매핑)
+       ========================================================================== */
+    const BIBLE_BOOKS = [
+      { id: 1, abbr: '창', name: '창세기', chapters: 50 },
+      { id: 2, abbr: '출', name: '출애굽기', chapters: 40 },
+      { id: 3, abbr: '레', name: '레위기', chapters: 27 },
+      { id: 4, abbr: '민', name: '민수기', chapters: 36 },
+      { id: 5, abbr: '신', name: '신명기', chapters: 34 },
+      { id: 6, abbr: '수', name: '여호수아', chapters: 24 },
+      { id: 7, abbr: '삿', name: '사사기', chapters: 21 },
+      { id: 8, abbr: '룻', name: '룻기', chapters: 4 },
+      { id: 9, abbr: '삼상', name: '사무엘상', chapters: 31 },
+      { id: 10, abbr: '삼하', name: '사무엘하', chapters: 24 },
+      { id: 11, abbr: '왕상', name: '열왕기상', chapters: 22 },
+      { id: 12, abbr: '왕하', name: '열왕기하', chapters: 25 },
+      { id: 13, abbr: '대상', name: '역대상', chapters: 29 },
+      { id: 14, abbr: '대하', name: '역대하', chapters: 36 },
+      { id: 15, abbr: '스', name: '에스라', chapters: 10 },
+      { id: 16, abbr: '느', name: '느헤미야', chapters: 13 },
+      { id: 17, abbr: '에', name: '에스더', chapters: 10 },
+      { id: 18, abbr: '욥', name: '욥기', chapters: 42 },
+      { id: 19, abbr: '시', name: '시편', chapters: 150 },
+      { id: 20, abbr: '잠', name: '잠언', chapters: 31 },
+      { id: 21, abbr: '전', name: '전도서', chapters: 12 },
+      { id: 22, abbr: '아', name: '아가', chapters: 8 },
+      { id: 23, abbr: '사', name: '이사야', chapters: 66 },
+      { id: 24, abbr: '렘', name: '예레미야', chapters: 52 },
+      { id: 25, abbr: '애', name: '예레미야애가', chapters: 5 },
+      { id: 26, abbr: '겔', name: '에스겔', chapters: 48 },
+      { id: 27, abbr: '단', name: '다니엘', chapters: 12 },
+      { id: 28, abbr: '호', name: '호세아', chapters: 14 },
+      { id: 29, abbr: '욜', name: '요엘', chapters: 3 },
+      { id: 30, abbr: '암', name: '아모스', chapters: 9 },
+      { id: 31, abbr: '옵', name: '오바댜', chapters: 1 },
+      { id: 32, abbr: '욘', name: '요나', chapters: 4 },
+      { id: 33, abbr: '미', name: '미가', chapters: 7 },
+      { id: 34, abbr: '나', name: '나훔', chapters: 3 },
+      { id: 35, abbr: '합', name: '하박국', chapters: 3 },
+      { id: 36, abbr: '습', name: '스바냐', chapters: 3 },
+      { id: 37, abbr: '학', name: '학개', chapters: 2 },
+      { id: 38, abbr: '슥', name: '스가랴', chapters: 14 },
+      { id: 39, abbr: '말', name: '말라기', chapters: 4 },
+      { id: 40, abbr: '마', name: '마태복음', chapters: 28 },
+      { id: 41, abbr: '막', name: '마가복음', chapters: 16 },
+      { id: 42, abbr: '눅', name: '누가복음', chapters: 24 },
+      { id: 43, abbr: '요', name: '요한복음', chapters: 21 },
+      { id: 44, abbr: '행', name: '사도행전', chapters: 28 },
+      { id: 45, abbr: '롬', name: '로마서', chapters: 16 },
+      { id: 46, abbr: '고전', name: '고린도전서', chapters: 16 },
+      { id: 47, abbr: '고후', name: '고린도후서', chapters: 13 },
+      { id: 48, abbr: '갈', name: '갈라디아서', chapters: 6 },
+      { id: 49, abbr: '엡', name: '에베소서', chapters: 6 },
+      { id: 50, abbr: '빌', name: '빌립보서', chapters: 4 },
+      { id: 51, abbr: '골', name: '골로새서', chapters: 4 },
+      { id: 52, abbr: '살전', name: '데살로니가전서', chapters: 5 },
+      { id: 53, abbr: '살후', name: '데살로니가후서', chapters: 3 },
+      { id: 54, abbr: '딤전', name: '디모데전서', chapters: 6 },
+      { id: 55, abbr: '딤후', name: '디모데후서', chapters: 4 },
+      { id: 56, abbr: '딛', name: '디도서', chapters: 3 },
+      { id: 57, abbr: '몬', name: '빌레몬서', chapters: 1 },
+      { id: 58, abbr: '히', name: '히브리서', chapters: 13 },
+      { id: 59, abbr: '약', name: '야고보서', chapters: 5 },
+      { id: 60, abbr: '벧전', name: '베드로전서', chapters: 5 },
+      { id: 61, abbr: '벧후', name: '베드로후서', chapters: 3 },
+      { id: 62, abbr: '요일', name: '요한일서', chapters: 5 },
+      { id: 63, abbr: '요이', name: '요한이서', chapters: 1 },
+      { id: 64, abbr: '요삼', name: '요한삼서', chapters: 1 },
+      { id: 65, abbr: '유', name: '유다서', chapters: 1 },
+      { id: 66, abbr: '계', name: '요한계시록', chapters: 22 }
+    ];
+
+    const BOOK_BY_ABBR = {};
+    const BOOK_BY_ID = {};
+    BIBLE_BOOKS.forEach(b => {
+      BOOK_BY_ABBR[b.abbr] = b;
+      BOOK_BY_ID[b.id] = b;
+    });
+
+    /* ==========================================================================
+       2. 2027 맥체인수업 성경읽기표 전체 데이터 (STEP 1 ~ 52, Day 1 ~ 365)
+       ========================================================================== */
+    const RAW_SCHEDULE_52_STEPS = [
+      // STEP 1 (1/1 ~ 1/7)
+      "벧전 1-4장", "벧전 5장, 막 1-2장", "막 3-5장", "막 6-8장", "막 9-10장", "막 11-13장", "막 14-16장",
+      // STEP 2 (1/8 ~ 1/14)
+      "롬 1-3장", "롬 4-7장", "롬 8-10장", "롬 11-13장", "롬 14-16장", "고전 1-4장", "고전 5-8장",
+      // STEP 3 (1/15 ~ 1/21)
+      "고전 9-12장", "고전 13-16장", "고후 1-4장", "고후 5-9장", "고후 10-13장", "갈 1-3장", "갈 4-6장",
+      // STEP 4 (1/22 ~ 1/28)
+      "엡 1-3장", "엡 4-6장", "빌 1-4장", "골 1-4장", "살전 1-5장", "살후 1-3장", "딤전 1-3장",
+      // STEP 5 (1/29 ~ 2/4)
+      "딤전 4-6장", "딤후 1-4장", "딛 1-3장", "몬, 시 119:1-40", "약 1-2장", "약 3-5장", "시 119:41-88",
+      // STEP 6 (2/5 ~ 2/11)
+      "창 1-2장, 시 1, 8편", "창 3-5장", "창 6-8장", "창 9-11장", "창 12-15장", "창 16-18장", "창 19-21장",
+      // STEP 7 (2/12 ~ 2/18)
+      "창 22-24장", "창 25-26장", "창 27-29장", "창 30-31장", "창 32-34장", "창 35-37장", "창 38-40장",
+      // STEP 8 (2/19 ~ 2/25)
+      "창 41-42장", "창 43-45장", "창 46-48장", "창 49-50장", "욥 1-3장", "욥 4-7장", "욥 8-10장",
+      // STEP 9 (2/26 ~ 3/4)
+      "욥 11-14장", "욥 15-17장", "욥 18-20장", "욥 21-24장", "욥 25-28장", "욥 29-31장", "욥 32-34장",
+      // STEP 10 (3/5 ~ 3/11)
+      "욥 35-37장", "욥 38-39장", "욥 40-42장", "출 1-3장", "출 4-6장", "출 7-9장", "출 10-12장",
+      // STEP 11 (3/12 ~ 3/18)
+      "출 13-15장", "출 16-18장", "출 19-21장", "출 22-24장", "출 25-27장", "출 28-29장", "출 30-32장",
+      // STEP 12 (3/19 ~ 3/25)
+      "출 33-35장", "출 36-38장", "출 39-40장", "레 1-4장", "레 5-7장", "레 8-10장", "레 11-13장",
+      // STEP 13 (3/26 ~ 4/1)
+      "레 14-15장", "레 16-18장", "레 19-21장", "레 22-23장", "레 24-25장", "레 26-27장", "민 1-2장",
+      // STEP 14 (4/2 ~ 4/8)
+      "민 3-4장", "민 5-6장", "민 7장", "민 8-10장", "민 11-13장", "민 14-15장, 시 90편", "민 16-17장",
+      // STEP 15 (4/9 ~ 4/15)
+      "민 18-20장", "민 21-22장", "민 23-25장", "민 26-27장", "민 28-30장", "민 31-32장", "민 33-36장",
+      // STEP 16 (4/16 ~ 4/22)
+      "신 1-2장", "신 3-4장", "신 5-7장", "신 8-10장", "신 11-13장", "신 14-16장", "신 17-20장",
+      // STEP 17 (4/23 ~ 4/29)
+      "신 21-23장", "신 24-27장", "신 28장", "신 29-31장", "신 32-34장, 시 91편", "수 1-4장", "수 5-8장",
+      // STEP 18 (4/30 ~ 5/6)
+      "수 9-11장", "수 12-15장", "수 16-18장", "수 19-21장", "수 22-24장", "삿 1-2장", "삿 3-5장",
+      // STEP 19 (5/7 ~ 5/13)
+      "삿 6-7장", "삿 8-9장", "삿 10-12장", "삿 13-15장", "삿 16-18장", "삿 19-21장", "룻 1-4장",
+      // STEP 20 (5/14 ~ 5/20)
+      "삼상 1-3장", "삼상 4-8장", "삼상 9-12장", "삼상 13-14장", "삼상 15-17장", "삼상 18-20장, 시 11, 59편", "삼상 21-24장",
+      // STEP 21 (5/21 ~ 5/27)
+      "시 7, 27, 31, 34, 52편", "시 56, 120, 140-142편", "삼상 25-27장", "삼상 28-31장, 시 17, 35편", "삼하 1-2장, 시 54, 63편", "삼하 3-5장, 시 18편", "삼하 6-8장, 대상 13-16장",
+      // STEP 22 (5/28 ~ 6/3)
+      "시 15, 24, 30, 68편", "삼하 9-12장, 시 51, 32편", "삼하 13-15장", "삼하 16-18장, 시 3, 4, 12, 13편", "삼하 19-21장, 시 28, 55편", "삼하 22-24장, 대상 21장", "시 5, 38, 41, 42편",
+      // STEP 23 (6/4 ~ 6/10)
+      "대상 22-25장", "대상 26-29장, 시 127편", "왕상 1-2장, 시 37, 71, 94편", "왕상 3-4장, 대하 1장, 시 72편", "잠 1-4장", "잠 5-8장", "잠 9-12장",
+      // STEP 24 (6/11 ~ 6/17)
+      "잠 13-16장", "잠 17-20장", "잠 21-24장", "잠 25-27장", "잠 28-30장", "전 1-4장", "전 5-8장",
+      // STEP 25 (6/18 ~ 6/24)
+      "전 9-12장", "아 1-4장", "아 5-8장", "왕상 5-7장, 대하 2-4장", "왕상 8장, 대하 5-7장", "왕상 9-10장, 대하 8-9장", "왕상 11장, 시 119:89-176",
+      // STEP 26 (6/25 ~ 7/1)
+      "왕상 12-14장, 대하 10-12장", "왕상 15-16장, 대하 13-16장", "왕상 17-19장", "왕상 20-22장", "대하 17-20장", "왕하 1-4장", "왕하 5-8장",
+      // STEP 27 (7/2 ~ 7/8)
+      "왕하 9-11장, 대하 21-23장", "왕하 12-13장, 대하 24장", "왕하 14장, 대하 25장, 욘 1-4장", "왕하 15장, 대하 26장, 암 1-5장", "암 6-9장, 호 1-4장", "호 5-10장", "호 11-14장",
+      // STEP 28 (7/9 ~ 7/15)
+      "사 1-4장", "사 5-8장", "사 9-12장", "사 13-17장", "사 18-22장", "사 23-27장", "왕하 16-17장, 대하 27-28장",
+      // STEP 29 (7/16 ~ 7/22)
+      "미 1-4장", "미 5-7장", "왕하 18-19장, 대하 29-31장", "사 28-31장", "사 32-35장", "사 36-39장, 왕하 20장", "대하 32장, 시 46, 75, 76편",
+      // STEP 30 (7/23 ~ 7/29)
+      "사 40-43장", "사 44-48장", "사 49-53장", "사 54-58장", "사 59-62장", "사 63-66장", "왕하 21장, 대하 33장, 나 1-3장",
+      // STEP 31 (7/30 ~ 8/5)
+      "왕하 22-23장, 대하 34-35장", "습 1-3장, 합 1-3장", "렘 1-3장", "렘 4-6장", "렘 7-9장", "렘 10-13장", "렘 14-17장",
+      // STEP 32 (8/6 ~ 8/12)
+      "렘 18-22장", "렘 23-25장", "렘 26-29장", "렘 30-32장", "렘 33-36장", "렘 37-39장, 왕하 24장", "렘 40-44장",
+      // STEP 33 (8/13 ~ 8/19)
+      "렘 45-48장", "렘 49-50장", "렘 51-52장, 왕하 25장, 대하 36장", "애 1-2장", "애 3-5장", "옵, 시 74, 79, 137편", "겔 1-4장",
+      // STEP 34 (8/20 ~ 8/26)
+      "겔 5-8장", "겔 9-12장", "겔 13-15장", "겔 16-17장", "겔 18-20장", "겔 21-23장", "겔 24-27장",
+      // STEP 35 (8/27 ~ 9/2)
+      "겔 28-31장", "겔 32-34장", "겔 35-37장", "겔 38-39장", "겔 40-42장", "겔 43-45장", "겔 46-48장",
+      // STEP 36 (9/3 ~ 9/9)
+      "단 1-3장", "단 4-6장", "단 7-9장", "단 10-12장", "스 1-3장, 시 126편", "스 4-6장, 학 1-2장", "슥 1-4장",
+      // STEP 37 (9/10 ~ 9/16)
+      "슥 5-9장", "슥 10-14장", "에 1-5장", "에 6-10장", "스 7-10장", "느 1-4장", "느 5-7장",
+      // STEP 38 (9/17 ~ 9/23)
+      "느 8-10장", "느 11-13장", "욜 1-3장", "말 1-4장", "시 2, 6, 9, 10, 14, 16편", "시 19-23, 25, 26편", "시 29, 33, 36, 39, 40, 43편",
+      // STEP 39 (9/24 ~ 9/30)
+      "시 44, 45, 47-50, 53편", "시 57, 58, 60-62, 64-67편", "시 69, 70, 73, 77, 78편", "시 80-86편", "시 87-89, 92, 93, 95-100편", "시 101-106편", "시 107-118, 121-139, 143-144편",
+      // STEP 40 (10/1 ~ 10/7)
+      "마 1-3장", "마 4-6장", "마 7-9장", "마 10-11장", "마 12-13장", "마 14-16장", "마 17-19장",
+      // STEP 41 (10/8 ~ 10/14)
+      "마 20-22장", "마 23-25장", "마 26장", "마 27-28장", "요일 1-3장", "요일 4-5장, 시 147편", "요이, 요삼, 잠 31장",
+      // STEP 42 (10/15 ~ 10/21)
+      "유, 시 148-150편", "벧후 1-3장, 시 146편", "눅 1장", "눅 2-3장", "눅 4-5장", "눅 6-7장", "눅 8-9장",
+      // STEP 43 (10/22 ~ 10/28)
+      "눅 10-11장", "눅 12-13장", "눅 14-16장", "눅 17-18장", "눅 19-20장", "눅 21-22장", "눅 23-24장",
+      // STEP 44 (10/29 ~ 11/4)
+      "요 1-2장", "요 3-4장", "요 5-6장", "요 7-8장", "요 9-10장", "요 11-12장", "요 13-15장",
+      // STEP 45 (11/5 ~ 11/11)
+      "요 16-18장", "요 19-21장", "행 1-3장", "행 4-6장", "행 7-8장", "행 9-10장", "행 11-13장",
+      // STEP 46 (11/12 ~ 11/18)
+      "행 14-16장", "행 17-19장", "행 20-22장", "행 23-25장", "행 26-28장", "히 1-4장", "히 5-7장",
+      // STEP 47 (11/19 ~ 11/25)
+      "히 8-10장", "히 11-13장", "계 1-3장", "계 4-7장", "계 8-11장", "계 12-14장", "계 15-18장",
+      // STEP 48 (11/26 ~ 12/2)
+      "계 19-22장", "창 1-3장, 마 1장", "출 19-20장, 롬 3장", "시 23편, 요 10장", "사 53장, 벧전 2장", "시 51편, 요일 1장", "사 40장, 고후 4장",
+      // STEP 49 (12/3 ~ 12/9)
+      "잠 3장, 약 1장", "시 103편, 엡 1장", "신 6장, 막 12장", "수 1장, 딤후 2장", "시 91편, 눅 10장", "미 6장, 갈 5장", "사 55장, 요 6장",
+      // STEP 50 (12/10 ~ 12/16)
+      "시 139편, 롬 8장", "렘 29장, 빌 4장", "시 121편, 히 12장", "전 12장, 골 3장", "사 9장, 눅 2장", "미 5장, 마 2장", "사 7장, 요 1장",
+      // STEP 51 (12/17 ~ 12/23)
+      "사 11장, 롬 15장", "시 98편, 눅 1장", "사 60장, 마 2장", "요 3장, 딛 3장", "눅 2장, 갈 4장", "시 100편, 빌 2장", "계 21-22장",
+      // STEP 52 (12/24 ~ 12/31 - 8일 구성으로 총 365일 완성)
+      "시 145-150편", "시 90편, 고전 15장", "엡 6장, 살전 5장", "계 1장, 유 1장", "롬 12장, 고전 13장", "마 5-7장", "딛 1-3장", "감사 기도 마무리"
+    ];
+
+    const SCHEDULE_DAYS = RAW_SCHEDULE_52_STEPS.map((readingText, idx) => {
+      const dayNum = idx + 1;
+      const stepNum = Math.min(52, Math.floor(idx / 7) + 1);
+      const dateObj = new Date(2027, 0, 1 + idx);
+      const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+      const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const date = String(dateObj.getDate()).padStart(2, '0');
+      const dayOfWeek = weekdays[dateObj.getDay()];
+      return {
+        day: dayNum,
+        step: stepNum,
+        dateStr: `2027.${month}.${date} (${dayOfWeek})`,
+        reading: readingText,
+        chapters: parseReadingChapters(readingText)
+      };
+    });
+
+    function parseReadingChapters(readingStr) {
+      if (readingStr.includes('감사 기도 마무리')) {
+        return [{
+          bookId: 19,
+          abbr: '시',
+          bookName: '시편',
+          chapter: 150,
+          label: '시 150편 (감사 마무리)'
+        }];
+      }
+
+      const tokens = readingStr.split(',').map(t => t.trim()).filter(Boolean);
+      const result = [];
+      let currentBook = null;
+      const sortedAbbrs = Object.keys(BOOK_BY_ABBR).sort((a, b) => b.length - a.length);
+
+      for (const token of tokens) {
+        let matchedAbbr = null;
+        let rest = token;
+
+        for (const abbr of sortedAbbrs) {
+          if (token === abbr || token.startsWith(abbr)) {
+            const after = token.slice(abbr.length);
+            if (after === '' || /^[\s0-9장편:]/.test(after)) {
+              matchedAbbr = abbr;
+              rest = after.trim();
+              break;
+            }
+          }
+        }
+
+        if (matchedAbbr) {
+          currentBook = BOOK_BY_ABBR[matchedAbbr];
+        }
+        if (!currentBook) continue;
+
+        if (!rest) {
+          result.push({
+            bookId: currentBook.id,
+            abbr: currentBook.abbr,
+            bookName: currentBook.name,
+            chapter: 1,
+            label: `${currentBook.abbr} 1${currentBook.abbr === '시' ? '편' : '장'}`
+          });
+          continue;
+        }
+
+        const verseMatch = rest.match(/^(\d+):([\d-]+)$/);
+        if (verseMatch) {
+          const ch = parseInt(verseMatch[1], 10);
+          const vRange = verseMatch[2];
+          result.push({
+            bookId: currentBook.id,
+            abbr: currentBook.abbr,
+            bookName: currentBook.name,
+            chapter: ch,
+            verseRange: vRange,
+            label: `${currentBook.abbr} ${ch}:${vRange}`
+          });
+          continue;
+        }
+
+        const numPart = rest.replace(/[장편]/g, '').trim();
+        if (numPart.includes('-')) {
+          const [startStr, endStr] = numPart.split('-');
+          const start = parseInt(startStr, 10);
+          const end = parseInt(endStr, 10);
+          if (!isNaN(start) && !isNaN(end)) {
+            for (let c = start; c <= end; c++) {
+              result.push({
+                bookId: currentBook.id,
+                abbr: currentBook.abbr,
+                bookName: currentBook.name,
+                chapter: c,
+                label: `${currentBook.abbr} ${c}${currentBook.abbr === '시' ? '편' : '장'}`
+              });
+            }
+          }
+        } else {
+          const ch = parseInt(numPart, 10);
+          if (!isNaN(ch)) {
+            result.push({
+              bookId: currentBook.id,
+              abbr: currentBook.abbr,
+              bookName: currentBook.name,
+              chapter: ch,
+              label: `${currentBook.abbr} ${ch}${currentBook.abbr === '시' ? '편' : '장'}`
+            });
+          }
+        }
+      }
+      return result;
+    }
+
+    /* ==========================================================================
+       3. 기본 내장 쉬운성경 본문 데이터 (별도 업로드 없이 즉시 열람 가능한 핵심 구절)
+       ========================================================================== */
+    const BUILTIN_EASY_BIBLE_RAW = `
+01창 1:1 <세계의 시작> 태초에 하나님께서 하늘과 땅을 창조하셨습니다.
+01창 1:2 땅은 형태가 없고 비어 있었으며, 어둠이 깊은 물 위에 뒤덮여 있었고, 하나님의 영은 물 위에 움직이고 계셨습니다.
+01창 1:3 하나님께서 말씀하셨습니다. "빛이 생겨라!" 그러자 빛이 생겼습니다.
+01창 1:4 하나님께서 보시기에 그 빛이 좋았습니다. 하나님께서 빛과 어둠을 나누셨습니다.
+01창 1:5 하나님께서 빛을 '낮'이라 부르시고, 어둠을 '밤'이라 부르셨습니다. 저녁이 지나고 아침이 되니, 이 날이 첫째 날이었습니다.
+01창 1:27 하나님께서 하나님의 형상대로 사람을 창조하시되, 남자와 여자로 창조하셨습니다.
+01창 1:31 하나님께서 손수 만드신 모든 것을 보시니, 보시기에 매우 좋았습니다. 저녁이 지나고 아침이 되니, 이 날이 여섯째 날이었습니다.
+01창 2:1 이렇게 하늘과 땅과 그 안의 모든 것이 다 이루어졌습니다.
+01창 2:2 하나님께서는 일곱째 날에 하시던 일을 다 마치시고, 일곱째 날에 쉬셨습니다.
+01창 2:3 하나님께서 일곱째 날을 복되게 하시고 거룩하게 하셨습니다. 이는 하나님께서 창조하시던 모든 일을 마치시고 이 날에 쉬셨기 때문입니다.
+02출 19:5 <시내 산에 이른 이스라엘 백성> 이제 너희가 내 말에 잘 순종하고 내 언약을 지키면, 너희는 모든 민족 가운데서 내 보물이 될 것이다. 온 세상이 다 내 것이지만,
+02출 19:6 너희는 나에게 제사장 나라가 되며 거룩한 백성이 될 것이다. 너는 이 말을 이스라엘 백성에게 전하여라.
+02출 20:1 <십계명> 하나님께서 이 모든 말씀을 하셨습니다.
+02출 20:2 나는 너를 종살이하던 이집트 땅에서 인도해 낸 여호와 네 하나님이다.
+02출 20:3 너는 나 외에 다른 신들을 섬기지 마라.
+05신 6:4 <가장 큰 계명> 이스라엘아, 들어라! 우리 하나님 여호와는 오직 한 분이신 여호와이시다.
+05신 6:5 너는 마음을 다하고 성품을 다하고 힘을 다하여 네 하나님 여호와를 사랑하여라.
+06수 1:8 <여호수아에게 주신 하나님의 명령> 이 율법책의 말씀을 늘 읽고 밤낮으로 그것을 공부하여, 이 율법책에 쓰여 있는 대로 모든 것을 성실히 실천하여라. 그리하면 네가 하는 일이 잘 되고 성공할 것이다.
+06수 1:9 내가 네게 명령하지 않았느냐? 강하고 담대하여라. 두려워하지 말고, 낙심하지 마라. 네가 어디로 가든지 네 하나님 여호와가 너와 함께 있을 것이다.
+19시 1:1 <의인과 악인> 복 있는 사람은 악인의 꾀를 따르지 않고, 죄인의 길에 서지 않으며, 오만한 자의 자리에 앉지 않는 사람입니다.
+19시 1:2 오직 여호와의 율법을 즐거워하고, 그 율법을 밤낮으로 묵상하는 사람입니다.
+19시 1:3 그는 시냇가에 심은 나무가 철을 따라 열매를 맺으며 그 잎사귀가 마르지 않음 같으니, 그가 하는 모든 일이 다 형통할 것입니다.
+19시 8:1 <주의 이름이 온 땅에 어찌 그리 아름다운지요> 여호와 우리 주여, 주의 이름이 온 땅에 어찌 그리 아름다운지요! 주의 영광이 하늘을 덮었습니다.
+19시 23:1 <여호와는 나의 목자> 여호와는 나의 목자시니, 내게 부족함이 없습니다.
+19시 23:2 그분이 나를 푸른 풀밭에 눕히시며 쉴 만한 물가로 인도하십니다.
+19시 23:3 내 영혼에 새 힘을 주시고, 당신의 이름을 위하여 바른 길로 인도하십니다.
+19시 23:4 내가 음산한 죽음의 골짜기를 지나갈지라도, 해를 두려워하지 않는 것은 주께서 나와 함께 계시기 때문입니다. 주의 지팡이와 막대기가 나를 지켜 주십니다.
+19시 150:1 <할렐루야, 여호와를 찬양하라> 할렐루야! 하나님의 성소에서 하나님을 찬양하십시오. 그분의 능력의 하늘에서 그분을 찬양하십시오.
+19시 150:6 숨쉬는 모든 것들아, 여호와를 찬양하여라. 할렐루야!
+40마 1:1 <예수 그리스도의 계보> 아브라함의 자손이며 다윗의 자손인 예수 그리스도의 계보입니다.
+40마 1:21 아들을 낳을 것이니, 이름을 예수라 하여라. 이는 그가 자기 백성을 그들의 죄에서 구원할 것이기 때문이다.
+40마 5:3 <여덟 가지 복> 마음이 가난한 사람은 복이 있다. 하늘 나라가 그들의 것이다.
+40마 5:4 슬퍼하는 사람은 복이 있다. 그들이 위로를 받을 것이다.
+41막 1:1 <세례자 요한이 길을 예비하다> 하나님의 아들 예수 그리스도의 복음의 시작은 이러합니다.
+41막 1:15 "때가 찼고, 하나님의 나라가 가까이 왔다. 회개하고 복음을 믿어라!"
+42눅 1:37 하나님께는 불가능한 일이 없기 때문이다.
+43요 1:1 <말씀이 사람이 되시다> 태초에 말씀이 계셨습니다. 그 말씀은 하나님과 함께 계셨고, 그 말씀은 하나님이셨습니다.
+43요 3:16 하나님께서 세상을 이처럼 사랑하셔서 외아들을 주셨으니, 이는 그를 믿는 사람마다 멸망하지 않고 영생을 얻게 하려 하심이다.
+44행 1:8 그러나 성령께서 너희에게 오시면, 너희가 권능을 받고, 예루살렘과 온 유대와 사마리아와 땅 끝까지 이르러 내 증인이 될 것이다.
+45롬 1:16 나는 복음을 부끄러워하지 않습니다. 이 복음은 유대 사람을 비롯하여 그리스 사람에게 이르기까지 모든 믿는 사람을 구원하는 하나님의 능력이기 때문입니다.
+45롬 1:17 복음에는 하나님의 의가 나타나 있습니다. 이 의는 오직 믿음으로 얻는 것입니다. 성경에 "의인은 믿음으로 살 것이다"라고 기록된 것과 같습니다.
+45롬 8:28 하나님을 사랑하는 사람들, 곧 하나님의 뜻대로 부르심을 받은 사람들에게는 모든 일이 서로 협력해서 선을 이룬다는 것을 우리는 압니다.
+46고전 1:18 십자가의 말씀이 멸망당할 사람들에게는 어리석은 것이지만, 구원을 받을 우리에게는 하나님의 능력입니다.
+46고전 13:13 그러므로 믿음, 소망, 사랑 이 세 가지는 언제까지나 남아 있을 것입니다. 이 가운데 가장 위대한 것은 사랑입니다.
+47고후 5:17 그러므로 누구든지 그리스도 안에 있으면 새로운 피조물입니다. 옛 것은 지나갔고, 보십시오, 새 것이 되었습니다.
+60벧전 1:1 <인사> 예수 그리스도의 사도인 베드로가 본도와 갈라디아와 갑바도기아와 아시아와 비두니아에 흩어져 사는 나그네 곧 택하심을 받은 이들에게 편지를 씁니다.
+60벧전 1:2 여러분은 하나님 아버지의 미리 아심을 따라 성령이 거룩하게 하심으로 순종함과 예수 그리스도의 피 뿌림을 얻기 위하여 택하심을 받은 사람들입니다. 은혜와 평강이 여러분에게 더욱 풍성하기를 빕니다.
+60벧전 1:3 <산 소망> 우리 주 예수 그리스도의 아버지 하나님을 찬양합시다. 하나님께서는 그분의 크신 긍휼을 따라 예수 그리스도를 죽은 자 가운데서 다시 살리심으로 우리를 거듭나게 하셔서 산 소망을 갖게 하셨습니다.
+60벧전 1:4 또한 썩지 않고 더럽혀지지 않으며 쇠하지 않는 유업을 잇게 하셨습니다. 이 유업은 여러분을 위하여 하늘에 간직되어 있습니다.
+60벧전 1:8 여러분이 예수를 보지 못하였으나 사랑하며, 지금도 보지 못하나 믿고 말할 수 없는 영광스러운 즐거움으로 기뻐하는 것은
+60벧전 1:9 믿음의 결국 곧 영혼의 구원을 받기 때문입니다.
+60벧전 2:9 그러나 여러분은 택하심을 받은 족속이며, 왕 같은 제사장이며, 거룩한 나라이며, 하나님의 소유가 된 백성입니다. 이는 여러분을 어두움에서 불러내어 그분의 놀라운 빛 가운데로 인도하신 분의 덕을 선포하게 하려 하심입니다.
+`;
+
+    // 메모리 캐시 (내장 본문 + IndexedDB 병합 본문)
+    let MEMORY_BIBLE_CACHE = {};
+
+    /* ==========================================================================
+       4. IndexedDB 영구 저장소 엔진 (복수 .bdf/.txt 병합 및 영구 보존)
+       ========================================================================== */
+    const DB_NAME = 'Mcheyne2027EasyBibleMergedDB';
+    const DB_VERSION = 1;
+    const STORE_CHAPTERS = 'chapters';
+    const STORE_META = 'meta';
+
+    let bibleDB = null;
+
+    function initIndexedDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_CHAPTERS)) {
+            db.createObjectStore(STORE_CHAPTERS, { keyPath: 'key' });
+          }
+          if (!db.objectStoreNames.contains(STORE_META)) {
+            db.createObjectStore(STORE_META, { keyPath: 'id' });
+          }
+        };
+        request.onsuccess = (e) => {
+          bibleDB = e.target.result;
+          resolve(bibleDB);
+        };
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    async function loadAllChaptersFromDBIntoMemory() {
+      // 1. 기본 내장 본문 먼저 로드
+      MEMORY_BIBLE_CACHE = parseEasyBibleRawText(BUILTIN_EASY_BIBLE_RAW);
+
+      if (!bibleDB) return null;
+      return new Promise((resolve) => {
+        const tx = bibleDB.transaction([STORE_CHAPTERS, STORE_META], 'readonly');
+        const chStore = tx.objectStore(STORE_CHAPTERS);
+        const metaStore = tx.objectStore(STORE_META);
+
+        const allReq = chStore.getAll();
+        const metaReq = metaStore.get('bible_info');
+
+        tx.oncomplete = () => {
+          const records = allReq.result || [];
+          for (const rec of records) {
+            MEMORY_BIBLE_CACHE[rec.key] = mergeChapterVerses(MEMORY_BIBLE_CACHE[rec.key] || [], rec.verses);
+          }
+          resolve(metaReq.result || null);
+        };
+        tx.onerror = () => resolve(null);
+      });
+    }
+
+    function mergeChapterVerses(existingArr, incomingArr) {
+      const verseMap = new Map();
+      for (const v of existingArr) {
+        verseMap.set(v.verse, v);
+      }
+      for (const v of incomingArr) {
+        verseMap.set(v.verse, v);
+      }
+      return Array.from(verseMap.values()).sort((a, b) => a.verse - b.verse);
+    }
+
+    async function mergeAndSaveChaptersToDB(newChaptersMap, uploadedFilesCount, fileNamesSummary) {
+      if (!bibleDB) await initIndexedDB();
+
+      // 메모리 캐시와 병합
+      let newlyParsedVerses = 0;
+      for (const [key, verses] of Object.entries(newChaptersMap)) {
+        newlyParsedVerses += verses.length;
+        MEMORY_BIBLE_CACHE[key] = mergeChapterVerses(MEMORY_BIBLE_CACHE[key] || [], verses);
+      }
+
+      // 전체 병합 통계 계산
+      const allKeys = Object.keys(MEMORY_BIBLE_CACHE);
+      const bookSet = new Set(allKeys.map(k => k.split('_')[0]));
+      let totalMergedVerses = 0;
+      allKeys.forEach(k => totalMergedVerses += MEMORY_BIBLE_CACHE[k].length);
+
+      const metaObj = {
+        id: 'bible_info',
+        lastSummary: fileNamesSummary,
+        uploadedFilesCount,
+        newlyParsedVerses,
+        chapterCount: allKeys.length,
+        bookCount: bookSet.size,
+        verseCount: totalMergedVerses,
+        updatedAt: new Date().toISOString()
+      };
+
+      return new Promise((resolve, reject) => {
+        const tx = bibleDB.transaction([STORE_CHAPTERS, STORE_META], 'readwrite');
+        const chStore = tx.objectStore(STORE_CHAPTERS);
+        const metaStore = tx.objectStore(STORE_META);
+
+        for (const [key, verses] of Object.entries(MEMORY_BIBLE_CACHE)) {
+          chStore.put({ key, verses });
+        }
+        metaStore.put(metaObj);
+
+        tx.oncomplete = () => resolve(metaObj);
+        tx.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    async function clearBibleIndexedDB() {
+      if (!bibleDB) return;
+      const tx = bibleDB.transaction([STORE_CHAPTERS, STORE_META], 'readwrite');
+      tx.objectStore(STORE_CHAPTERS).clear();
+      tx.objectStore(STORE_META).clear();
+      tx.oncomplete = async () => {
+        await loadAllChaptersFromDBIntoMemory();
+        updateBibleStatusUI(null);
+        renderCurrentChapterViewer();
+        showToast('추가 업로드 DB가 초기화되었습니다. 기본 내장 본문으로 복귀합니다.', 'info');
+      };
+    }
+
+    /**
+     * 쉬운성경 포맷 파서
+     * 지원 형식: 01창 1:1 <세계의 시작> 태초에 하나님께서...
+     */
+    function parseEasyBibleRawText(rawText) {
+      const lines = rawText.split(/\r?\n/);
+      const chaptersMap = {};
+      const lineRegex = /^\s*(\d{2})([가-힣]{1,3})\s+(\d+):(\d+)\s+(.*)$/;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+
+        const match = line.match(lineRegex);
+        if (match) {
+          const bookNum = parseInt(match[1], 10);
+          let abbr = match[2];
+          const chapter = parseInt(match[3], 10);
+          const verse = parseInt(match[4], 10);
+          let content = match[5].trim();
+
+          if (BOOK_BY_ID[bookNum]) {
+            abbr = BOOK_BY_ID[bookNum].abbr;
+          }
+
+          const headings = [];
+          content = content.replace(/<([^>]+)>/g, (_, headingText) => {
+            headings.push(headingText.trim());
+            return '';
+          }).trim();
+
+          const key = `${abbr}_${chapter}`;
+          if (!chaptersMap[key]) {
+            chaptersMap[key] = [];
+          }
+          chaptersMap[key].push({
+            verse,
+            headings,
+            text: content
+          });
+        }
+      }
+      return chaptersMap;
+    }
+
+    /* ==========================================================================
+       5. 복수 .bdf / .txt 파일 일괄 업로드 및 인코딩 자동 감지 핸들러
+       ========================================================================== */
+    function triggerBibleUpload() {
+      document.getElementById('bible-file-input').click();
+    }
+
+    document.getElementById('bible-file-input').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      const overlay = document.getElementById('loading-overlay');
+      const statusText = document.getElementById('loading-status-text');
+      overlay.classList.remove('hidden');
+
+      try {
+        const aggregatedChaptersMap = {};
+        let processedFilesCount = 0;
+
+        for (let idx = 0; idx < files.length; idx++) {
+          const file = files[idx];
+          statusText.textContent = `[${idx + 1}/${files.length}] "${file.name}" 인코딩 감지 및 파싱 중...`;
+          await new Promise(r => setTimeout(r, 20));
+
+          const arrayBuffer = await file.arrayBuffer();
+          let text = new TextDecoder('utf-8').decode(arrayBuffer);
+
+          // UTF-8 깨짐 문자(\uFFFD) 감지 시 EUC-KR(한글 완성형)로 자동 디코딩
+          if (text.includes('\uFFFD')) {
+            text = new TextDecoder('euc-kr').decode(arrayBuffer);
+          }
+
+          const parsedMap = parseEasyBibleRawText(text);
+          const keys = Object.keys(parsedMap);
+          if (keys.length > 0) {
+            processedFilesCount++;
+            for (const key of keys) {
+              aggregatedChaptersMap[key] = mergeChapterVerses(aggregatedChaptersMap[key] || [], parsedMap[key]);
+            }
+          }
+        }
+
+        if (processedFilesCount === 0) {
+          throw new Error('선택한 파일에서 쉬운성경 구절(예: 01창 1:1 <소제목> 본문)을 찾지 못했습니다.');
+        }
+
+        statusText.textContent = `총 ${processedFilesCount}개 파일의 본문을 IndexedDB에 영구 병합 중...`;
+        const fileNamesSummary = files.length === 1
+          ? files[0].name
+          : `${files[0].name} 외 ${files.length - 1}개 파일`;
+
+        const meta = await mergeAndSaveChaptersToDB(aggregatedChaptersMap, processedFilesCount, fileNamesSummary);
+
+        updateBibleStatusUI(meta);
+        renderCurrentChapterViewer();
+
+        showToast(
+          `${meta.uploadedFilesCount}개 파일 처리 완료 · 총 ${meta.newlyParsedVerses.toLocaleString()}절 병합됨 (누적 ${meta.bookCount}권 ${meta.chapterCount}장)`,
+          'success'
+        );
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || '성경 파일 일괄 업로드 중 오류가 발생했습니다.', 'error');
+      } finally {
+        overlay.classList.add('hidden');
+        e.target.value = '';
+      }
+    });
+
+    function updateBibleStatusUI(meta) {
+      const badge = document.getElementById('bible-db-badge');
+      const bannerTitle = document.getElementById('bible-status-title');
+      const bannerDesc = document.getElementById('bible-status-desc');
+      const modalCount = document.getElementById('modal-bible-count');
+
+      const totalKeys = Object.keys(MEMORY_BIBLE_CACHE).length;
+      const totalBooks = new Set(Object.keys(MEMORY_BIBLE_CACHE).map(k => k.split('_')[0])).size;
+      let totalVerses = 0;
+      Object.values(MEMORY_BIBLE_CACHE).forEach(arr => totalVerses += arr.length);
+
+      if (meta && meta.uploadedFilesCount > 0) {
+        badge.textContent = `${totalBooks}권 ${totalKeys}장`;
+        bannerTitle.textContent = `✅ ${meta.uploadedFilesCount}개 파일 병합 완료 · 총 ${totalBooks}권 ${totalKeys}장 (${totalVerses.toLocaleString()}절) 저장됨`;
+        bannerDesc.textContent = `최근 업로드: ${meta.lastSummary} · 다른 .bdf/.txt 파일을 추가로 선택해 계속 합칠 수 있습니다.`;
+        if (modalCount) modalCount.textContent = `${totalBooks}권 ${totalKeys}장 (${totalVerses.toLocaleString()}절)`;
+      } else {
+        badge.textContent = `내장 ${totalKeys}장`;
+        bannerTitle.textContent = '쉬운성경 주요 본문이 기본 내장되어 즉시 읽으실 수 있습니다.';
+        bannerDesc.innerHTML = '보유하신 <code>.bdf</code> 또는 <code>.txt</code> 파일을 여러 개 한꺼번에 선택해 일괄 병합할 수 있습니다.';
+        if (modalCount) modalCount.textContent = `기본 내장 ${totalKeys}장 (${totalVerses}절)`;
+      }
+    }
+
+    /* ==========================================================================
+       6. 사용자 상태, 실시간 공동체 동기화 (Firebase + BroadcastChannel + LocalStorage)
+       ========================================================================== */
+    const STORAGE_KEY_USERS = 'mcheyne2027_users_v2';
+    const STORAGE_KEY_CURRENT_USER = 'mcheyne2027_current_user_v2';
+    const STORAGE_KEY_FEED = 'mcheyne2027_community_feed_v2';
+    const STORAGE_KEY_PREFS = 'mcheyne2027_prefs_v2';
+
+    let currentUser = null;
+    let currentDay = 1;
+    let currentChapterIdx = 0;
+    let currentFontSizeIdx = 1;
+    let currentTheme = 'light';
+    let cloudMembersCache = [];
+    let cloudFeedsCache = [];
+
+    // 동일 브라우저 다른 탭 간 실시간 동기화 채널
+    const bcChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('mcheyne_2027_sync') : null;
+    if (bcChannel) {
+      bcChannel.onmessage = (event) => {
+        if (event.data && event.data.type === 'SYNC_UPDATE' && currentUser) {
+          if (!document.getElementById('view-community').classList.contains('hidden')) {
+            renderCommunityView();
+          }
+        }
+      };
+    }
+
+    window.onCloudReady = () => {
+      if (currentUser) {
+        startGroupRealtimeSubscription(currentUser.group);
+        if (window.cloudSync.pushUser) {
+          window.cloudSync.pushUser({ ...currentUser, currentDay });
+        }
+      }
+    };
+
+    function startGroupRealtimeSubscription(groupCode) {
+      if (window.cloudSync && window.cloudSync.enabled && window.cloudSync.subscribeGroup) {
+        window.cloudSync.subscribeGroup(
+          groupCode,
+          (members) => {
+            cloudMembersCache = members;
+            if (!document.getElementById('view-community').classList.contains('hidden')) {
+              renderCommunityView();
+            }
+          },
+          (feeds) => {
+            cloudFeedsCache = feeds;
+            if (!document.getElementById('view-community').classList.contains('hidden')) {
+              renderCommunityView();
+            }
+          }
+        );
+      }
+    }
+
+    function ensureSeedCommunityData(groupCode) {
+      const users = getAllUsers();
+      if (!users.some(u => u.group === groupCode)) {
+        const seedMembers = [
+          {
+            id: 'seed_leader',
+            name: '이믿음 리더',
+            pin: '1111',
+            group: groupCode,
+            completedDays: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            currentDay: 11,
+            reflections: {
+              1: '2027년 맥체인수업 첫날! 산 소망을 주신 하나님을 찬양합니다.'
+            },
+            lastActive: new Date().toISOString()
+          },
+          {
+            id: 'seed_member_2',
+            name: '박소망',
+            pin: '2222',
+            group: groupCode,
+            completedDays: [1, 2, 3, 4, 5, 6],
+            currentDay: 7,
+            reflections: {
+              6: '마가복음 11-13장 말씀을 읽으며 깨어 기도하는 삶을 결단합니다.'
+            },
+            lastActive: new Date(Date.now() - 3600 * 1000 * 2).toISOString()
+          }
+        ];
+        saveAllUsers([...users, ...seedMembers]);
+      }
+
+      const feeds = getCommunityFeeds();
+      if (!feeds.some(f => f.group === groupCode)) {
+        saveCommunityFeeds([
+          ...feeds,
+          {
+            id: 'feed_seed_1_' + groupCode,
+            group: groupCode,
+            userName: '이믿음 리더',
+            day: 1,
+            reading: '벧전 1-4장',
+            note: '2027년 맥체인수업 52주 대장정을 함께 시작하게 되어 기쁩니다! 매일 말씀으로 승리합시다.',
+            amens: 5,
+            amenBy: [],
+            createdAt: new Date(Date.now() - 3600 * 1000 * 4).toISOString()
+          },
+          {
+            id: 'feed_seed_2_' + groupCode,
+            group: groupCode,
+            userName: '박소망',
+            day: 6,
+            reading: '막 11-13장',
+            note: '믿고 구하는 것은 받은 줄로 믿으라 하신 주님의 약속을 붙잡습니다!',
+            amens: 3,
+            amenBy: [],
+            createdAt: new Date(Date.now() - 3600 * 1000 * 1).toISOString()
+          }
+        ]);
+      }
+    }
+
+    function getAllUsers() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY_USERS) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function saveAllUsers(users) {
+      localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(users));
+    }
+
+    function getCommunityFeeds() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY_FEED) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCommunityFeeds(feeds) {
+      localStorage.setItem(STORAGE_KEY_FEED, JSON.stringify(feeds));
+    }
+
+    function syncCurrentUserToStorage() {
+      if (!currentUser) return;
+      currentUser.lastActive = new Date().toISOString();
+      currentUser.currentDay = currentDay;
+      const users = getAllUsers();
+      const idx = users.findIndex(u => u.id === currentUser.id);
+      if (idx >= 0) {
+        users[idx] = currentUser;
+      } else {
+        users.push(currentUser);
+      }
+      saveAllUsers(users);
+      localStorage.setItem(STORAGE_KEY_CURRENT_USER, currentUser.id);
+
+      if (bcChannel) {
+        bcChannel.postMessage({ type: 'SYNC_UPDATE', group: currentUser.group });
+      }
+      if (window.cloudSync && window.cloudSync.enabled && window.cloudSync.pushUser) {
+        window.cloudSync.pushUser(currentUser);
+      }
+    }
+
+    /* ==========================================================================
+       7. 초대 링크 복사 기능 (?group=그룹코드)
+       ========================================================================== */
+    function copyInviteLink() {
+      const groupCode = currentUser ? currentUser.group : (document.getElementById('login-group').value.trim() || '2027-MCHEYNE');
+      const url = new URL(window.location.href);
+      url.searchParams.set('group', groupCode);
+      const inviteUrl = url.toString();
+
+      const tempInput = document.createElement('input');
+      tempInput.value = inviteUrl;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+
+      showToast(`초대 링크가 복사되었습니다! (그룹: ${groupCode})`, 'success');
+    }
+
+    /* ==========================================================================
+       8. 로그인 / 게스트 즉시 체험 / 로그아웃 처리
+       ========================================================================== */
+    function renderExistingUsersOnAuth() {
+      const users = getAllUsers();
+      const section = document.getElementById('existing-users-section');
+      const list = document.getElementById('existing-users-list');
+
+      if (users.length === 0) {
+        section.classList.add('hidden');
+        return;
+      }
+
+      section.classList.remove('hidden');
+      list.innerHTML = users.map(u => `
+        <button type="button" onclick="prefillLogin('${u.name.replace(/'/g, "\\'")}', '${u.group}')"
+          class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 text-xs font-bold border border-slate-200 transition flex items-center gap-1.5">
+          <span>👤 ${u.name}</span>
+          <span class="text-[10px] text-slate-400">(${u.completedDays.length}일)</span>
+        </button>
+      `).join('');
+    }
+
+    function prefillLogin(name, group) {
+      document.getElementById('login-name').value = name;
+      document.getElementById('login-group').value = group;
+      const pinInput = document.getElementById('login-pin');
+      pinInput.value = '';
+      pinInput.focus();
+      showToast(`${name}님의 4자리 PIN 번호를 입력해주세요.`, 'info');
+    }
+
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('login-name').value.trim();
+      const pin = document.getElementById('login-pin').value.trim();
+      const group = (document.getElementById('login-group').value.trim() || '2027-MCHEYNE').toUpperCase();
+
+      if (!name || pin.length !== 4) {
+        showToast('참가자 이름과 4자리 숫자 PIN을 입력해주세요.', 'error');
+        return;
+      }
+
+      ensureSeedCommunityData(group);
+      const users = getAllUsers();
+      let found = users.find(u => u.name === name && u.group === group);
+
+      if (found) {
+        if (found.pin !== pin) {
+          showToast('PIN 번호가 일치하지 않습니다. 다시 확인해주세요.', 'error');
+          return;
+        }
+        currentUser = found;
+        showToast(`환영합니다, ${currentUser.name}님!`, 'success');
+      } else {
+        currentUser = {
+          id: 'user_' + Date.now(),
+          name,
+          pin,
+          group,
+          completedDays: [],
+          currentDay: 1,
+          reflections: {},
+          lastActive: new Date().toISOString()
+        };
+        syncCurrentUserToStorage();
+        showToast(`새 참가자 "${name}"님으로 등록되었습니다!`, 'success');
+      }
+
+      enterMainApp();
+    });
+
+    document.getElementById('guest-login-btn').addEventListener('click', () => {
+      const group = (document.getElementById('login-group').value.trim() || '2027-MCHEYNE').toUpperCase();
+      ensureSeedCommunityData(group);
+      const guestNum = Math.floor(100 + Math.random() * 900);
+      currentUser = {
+        id: 'guest_' + Date.now(),
+        name: `체험성도_${guestNum}`,
+        pin: '0000',
+        group,
+        completedDays: [1],
+        currentDay: 2,
+        reflections: { 1: '오늘부터 맥체인 성경통독을 시작합니다!' },
+        lastActive: new Date().toISOString()
+      };
+      syncCurrentUserToStorage();
+      showToast('게스트 체험 계정으로 즉시 입장했습니다!', 'success');
+      enterMainApp();
+    });
+
+    function logoutUser() {
+      localStorage.removeItem(STORAGE_KEY_CURRENT_USER);
+      currentUser = null;
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      renderExistingUsersOnAuth();
+    }
+
+    function enterMainApp() {
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('hidden');
+
+      document.getElementById('header-user-name').textContent = currentUser.name;
+      document.getElementById('header-group-badge').textContent = currentUser.group;
+      document.getElementById('comm-group-code').textContent = currentUser.group;
+
+      const firstUnread = SCHEDULE_DAYS.find(d => !currentUser.completedDays.includes(d.day));
+      currentDay = firstUnread ? firstUnread.day : 1;
+      currentChapterIdx = 0;
+
+      startGroupRealtimeSubscription(currentUser.group);
+      syncCurrentUserToStorage();
+      populateDayQuickSelect();
+      updateHeaderStats();
+      renderTodayView();
+    }
+
+    /* ==========================================================================
+       9. 메인 3단 내비게이션 탭 전환
+       ========================================================================== */
+    function switchMainTab(tabName) {
+      const tabs = ['today', 'schedule', 'community'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`nav-tab-${t}`);
+        const view = document.getElementById(`view-${t}`);
+        if (t === tabName) {
+          btn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-indigo-600 shadow-sm';
+          view.classList.remove('hidden');
+        } else {
+          btn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold themed-muted transition';
+          view.classList.add('hidden');
+        }
+      });
+
+      if (tabName === 'today') renderTodayView();
+      if (tabName === 'schedule') renderScheduleView();
+      if (tabName === 'community') renderCommunityView();
+    }
+
+    /* ==========================================================================
+       10. TAB 1: 오늘의 말씀 (읽기 뷰어) 렌더링 및 상호작용
+       ========================================================================== */
+    function populateDayQuickSelect() {
+      const select = document.getElementById('day-quick-select');
+      select.innerHTML = SCHEDULE_DAYS.map(d => {
+        const doneMark = currentUser.completedDays.includes(d.day) ? '✅ ' : '';
+        return `<option value="${d.day}">${doneMark}Day ${d.day} (STEP ${d.step}) · ${d.reading}</option>`;
+      }).join('');
+      select.value = currentDay;
+    }
+
+    function changeDay(delta) {
+      const next = currentDay + delta;
+      if (next >= 1 && next <= 365) {
+        selectDay(next);
+      }
+    }
+
+    function selectDay(dayNum) {
+      currentDay = dayNum;
+      currentChapterIdx = 0;
+      syncCurrentUserToStorage();
+      renderTodayView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function goToNextUnreadDay() {
+      const nextUnread = SCHEDULE_DAYS.find(d => d.day > currentDay && !currentUser.completedDays.includes(d.day))
+        || SCHEDULE_DAYS.find(d => !currentUser.completedDays.includes(d.day));
+      if (nextUnread) {
+        selectDay(nextUnread.day);
+        showToast(`미완료 일정인 Day ${nextUnread.day}로 이동했습니다.`, 'info');
+      } else {
+        showToast('축하합니다! 365일 모든 일정을 완독하셨습니다! 🎉', 'success');
+      }
+    }
+
+    function renderTodayView() {
+      const dayInfo = SCHEDULE_DAYS[currentDay - 1];
+      if (!dayInfo) return;
+
+      document.getElementById('day-quick-select').value = currentDay;
+      document.getElementById('today-step-label').textContent = `STEP ${dayInfo.step} · ${dayInfo.step}주차`;
+      document.getElementById('today-date-label').textContent = dayInfo.dateStr;
+      document.getElementById('today-day-title').textContent = `Day ${dayInfo.day}`;
+      document.getElementById('today-reading-text').textContent = dayInfo.reading;
+      document.getElementById('today-chapter-count').textContent = `총 ${dayInfo.chapters.length}개 장`;
+
+      // Day 365 축하 배너 표시 여부
+      const celebEl = document.getElementById('day-365-celebration');
+      if (currentDay === 365) {
+        celebEl.classList.remove('hidden');
+      } else {
+        celebEl.classList.add('hidden');
+      }
+
+      // 완료 배지 및 버튼 상태
+      const isDone = currentUser.completedDays.includes(currentDay);
+      const badge = document.getElementById('today-completed-badge');
+      const compBtn = document.getElementById('toggle-complete-btn');
+
+      if (isDone) {
+        badge.classList.remove('hidden');
+        compBtn.className = 'px-5 py-3 rounded-xl font-bold text-sm shadow-sm transition flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white';
+        compBtn.innerHTML = '<span>🎉 읽기 완료됨 (클릭 시 취소)</span>';
+      } else {
+        badge.classList.add('hidden');
+        compBtn.className = 'px-5 py-3 rounded-xl font-bold text-sm shadow-sm transition flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white';
+        compBtn.innerHTML = '<span>✅ 오늘 말씀 읽기 완료</span>';
+      }
+
+      document.getElementById('reflection-input').value = currentUser.reflections[currentDay] || '';
+
+      // 장별 탭 버튼 렌더링
+      const tabsContainer = document.getElementById('chapter-tabs-container');
+      tabsContainer.innerHTML = dayInfo.chapters.map((ch, idx) => {
+        const active = idx === currentChapterIdx;
+        const hasLoaded = Boolean(MEMORY_BIBLE_CACHE[`${ch.abbr}_${ch.chapter}`]);
+        return `
+          <button type="button" onclick="selectChapterTab(${idx})"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
+              active
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'themed-sub border hover:opacity-80'
+            }">
+            <span>${ch.label}</span>
+            ${hasLoaded ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>' : ''}
+          </button>
+        `;
+      }).join('');
+
+      renderCurrentChapterViewer();
+    }
+
+    function selectChapterTab(idx) {
+      currentChapterIdx = idx;
+      renderTodayView();
+    }
+
+    function prevChapterTab() {
+      if (currentChapterIdx > 0) {
+        currentChapterIdx--;
+        renderTodayView();
+      } else if (currentDay > 1) {
+        changeDay(-1);
+      }
+    }
+
+    function nextChapterTab() {
+      const dayInfo = SCHEDULE_DAYS[currentDay - 1];
+      if (currentChapterIdx < dayInfo.chapters.length - 1) {
+        currentChapterIdx++;
+        renderTodayView();
+      } else if (currentDay < 365) {
+        changeDay(1);
+      }
+    }
+
+    function renderCurrentChapterViewer() {
+      const dayInfo = SCHEDULE_DAYS[currentDay - 1];
+      const chObj = dayInfo.chapters[currentChapterIdx];
+      const headingEl = document.getElementById('viewer-chapter-heading');
+      const container = document.getElementById('bible-verses-container');
+
+      if (!chObj) {
+        headingEl.textContent = dayInfo.reading;
+        container.innerHTML = `<p class="text-sm themed-muted py-6 text-center">오늘의 묵상 일정을 마무리하며 감사 기도를 올려드리세요.</p>`;
+        return;
+      }
+
+      const unit = chObj.abbr === '시' ? '편' : '장';
+      const rangeSuffix = chObj.verseRange ? ` (${chObj.verseRange}절)` : '';
+      headingEl.textContent = `${chObj.bookName} ${chObj.chapter}${unit}${rangeSuffix}`;
+
+      let verses = MEMORY_BIBLE_CACHE[`${chObj.abbr}_${chObj.chapter}`] || null;
+
+      if (verses && chObj.verseRange && chObj.verseRange.includes('-')) {
+        const [vStart, vEnd] = chObj.verseRange.split('-').map(Number);
+        verses = verses.filter(v => v.verse >= vStart && v.verse <= vEnd);
+      }
+
+      const fontClasses = ['text-sm', 'text-base', 'text-lg', 'text-xl'];
+      const fontClass = fontClasses[currentFontSizeIdx] || 'text-base';
+
+      if (verses && verses.length > 0) {
+        container.innerHTML = verses.map(v => {
+          const headingsHtml = (v.headings && v.headings.length > 0)
+            ? v.headings.map(h => `
+                <div class="mt-4 mb-1.5 pt-2">
+                  <span class="inline-block px-2.5 py-1 rounded-lg themed-accent font-sans text-xs font-bold tracking-tight">
+                    📌 ${h}
+                  </span>
+                </div>
+              `).join('')
+            : '';
+
+          return `
+            ${headingsHtml}
+            <div class="flex items-start gap-2.5 ${fontClass} leading-relaxed">
+              <span class="font-sans text-xs font-extrabold text-indigo-500 mt-1.5 w-6 shrink-0 text-right select-none">${v.verse}</span>
+              <p class="flex-1 break-keep">${v.text}</p>
+            </div>
+          `;
+        }).join('');
+      } else {
+        const externalUrl = `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=${chObj.abbr}&chap=${chObj.chapter}`;
+        container.innerHTML = `
+          <div class="py-10 px-4 text-center space-y-4 font-sans">
+            <div class="w-12 h-12 rounded-2xl themed-accent flex items-center justify-center text-2xl mx-auto">
+              📂
+            </div>
+            <div class="space-y-1.5">
+              <h4 class="font-extrabold text-base">${chObj.bookName} ${chObj.chapter}${unit} 본문이 아직 DB에 없습니다</h4>
+              <p class="text-xs themed-muted max-w-md mx-auto leading-relaxed">
+                상단의 <strong>[📖 .bdf / .txt 성경 일괄 업로드]</strong> 버튼을 눌러 보유하신 성경 파일들을 한 번에 여러 개 선택하시면, 모든 권과 장이 브라우저에 영구 병합됩니다.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+              <button type="button" onclick="triggerBibleUpload()"
+                class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                📖 .bdf / .txt 파일 복수 선택 업로드
+              </button>
+              <a href="${externalUrl}" target="_blank" rel="noopener noreferrer"
+                class="px-4 py-2.5 rounded-xl themed-sub border text-xs font-bold hover:opacity-80 transition">
+                대한성서공회 온라인 성경 ↗
+              </a>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function toggleDayComplete() {
+      const idx = currentUser.completedDays.indexOf(currentDay);
+      const dayInfo = SCHEDULE_DAYS[currentDay - 1];
+
+      if (idx >= 0) {
+        currentUser.completedDays.splice(idx, 1);
+        showToast(`Day ${currentDay} 완료 표시가 해제되었습니다.`, 'info');
+      } else {
+        currentUser.completedDays.push(currentDay);
+        currentUser.completedDays.sort((a, b) => a - b);
+        showToast(`Day ${currentDay} (${dayInfo.reading}) 읽기 완료! 🎉`, 'success');
+
+        const feeds = getCommunityFeeds();
+        const alreadyPosted = feeds.some(f => f.group === currentUser.group && f.userName === currentUser.name && f.day === currentDay);
+        if (!alreadyPosted) {
+          const newFeedItem = {
+            id: 'feed_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            group: currentUser.group,
+            userName: currentUser.name,
+            day: currentDay,
+            reading: dayInfo.reading,
+            note: currentUser.reflections[currentDay] || '',
+            amens: 0,
+            amenBy: [],
+            createdAt: new Date().toISOString()
+          };
+          feeds.unshift(newFeedItem);
+          saveCommunityFeeds(feeds);
+          if (window.cloudSync && window.cloudSync.enabled && window.cloudSync.pushFeed) {
+            window.cloudSync.pushFeed(newFeedItem);
+          }
+        }
+      }
+
+      syncCurrentUserToStorage();
+      populateDayQuickSelect();
+      updateHeaderStats();
+      renderTodayView();
+    }
+
+    function saveReflection() {
+      const note = document.getElementById('reflection-input').value.trim();
+      const shareToFeed = document.getElementById('share-community-checkbox').checked;
+      const dayInfo = SCHEDULE_DAYS[currentDay - 1];
+
+      if (note) {
+        currentUser.reflections[currentDay] = note;
+      } else {
+        delete currentUser.reflections[currentDay];
+      }
+      syncCurrentUserToStorage();
+
+      if (shareToFeed && note) {
+        const feeds = getCommunityFeeds();
+        const existingIdx = feeds.findIndex(f => f.group === currentUser.group && f.userName === currentUser.name && f.day === currentDay);
+        let feedObj;
+        if (existingIdx >= 0) {
+          feeds[existingIdx].note = note;
+          feeds[existingIdx].createdAt = new Date().toISOString();
+          feedObj = feeds[existingIdx];
+        } else {
+          feedObj = {
+            id: 'feed_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            group: currentUser.group,
+            userName: currentUser.name,
+            day: currentDay,
+            reading: dayInfo.reading,
+            note,
+            amens: 0,
+            amenBy: [],
+            createdAt: new Date().toISOString()
+          };
+          feeds.unshift(feedObj);
+        }
+        saveCommunityFeeds(feeds);
+        if (bcChannel) bcChannel.postMessage({ type: 'SYNC_UPDATE', group: currentUser.group });
+        if (window.cloudSync && window.cloudSync.enabled && window.cloudSync.pushFeed) {
+          window.cloudSync.pushFeed(feedObj);
+        }
+        showToast('묵상 노트가 저장되고 공동체 피드에 공유되었습니다!', 'success');
+      } else {
+        showToast('개인 묵상 노트가 저장되었습니다.', 'success');
+      }
+    }
+
+    /* ==========================================================================
+       11. 글자 크기 & 테마 설정
+       ========================================================================== */
+    function setFontSize(idx) {
+      currentFontSizeIdx = idx;
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`font-btn-${i}`);
+        if (i === idx) {
+          btn.className = 'px-2.5 py-1 rounded-lg text-xs border border-indigo-600 font-bold bg-indigo-600 text-white';
+        } else {
+          btn.className = 'px-2.5 py-1 rounded-lg text-xs border themed-border font-medium';
+        }
+      }
+      savePrefs();
+      renderCurrentChapterViewer();
+    }
+
+    function setTheme(themeName) {
+      currentTheme = themeName;
+      document.body.classList.remove('theme-light', 'theme-sepia', 'theme-dark');
+      document.body.classList.add(`theme-${themeName}`);
+      savePrefs();
+    }
+
+    function savePrefs() {
+      localStorage.setItem(STORAGE_KEY_PREFS, JSON.stringify({
+        fontSizeIdx: currentFontSizeIdx,
+        theme: currentTheme
+      }));
+    }
+
+    function loadPrefs() {
+      try {
+        const prefs = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFS) || '{}');
+        if (typeof prefs.fontSizeIdx === 'number') setFontSize(prefs.fontSizeIdx);
+        if (prefs.theme) setTheme(prefs.theme);
+      } catch {}
+    }
+
+    /* ==========================================================================
+       12. 통계 계산 (진도율 & 연속 읽기 Streak)
+       ========================================================================== */
+    function calculateStreak(completedDays) {
+      if (!completedDays || completedDays.length === 0) return 0;
+      const sorted = [...new Set(completedDays)].sort((a, b) => a - b);
+      let maxStreak = 1;
+      let curStreak = 1;
+      for (let i = 1; i < sorted.length; i++) {
+        if (sorted[i] === sorted[i - 1] + 1) {
+          curStreak++;
+          if (curStreak > maxStreak) maxStreak = curStreak;
+        } else {
+          curStreak = 1;
+        }
+      }
+      return maxStreak;
+    }
+
+    function updateHeaderStats() {
+      const doneCount = currentUser.completedDays.length;
+      const pct = ((doneCount / 365) * 100).toFixed(1);
+      document.getElementById('header-progress-pct').textContent = `${pct}%`;
+    }
+
+    /* ==========================================================================
+       13. TAB 2: 전체 읽기표 (52주 STEP) 렌더링
+       ========================================================================== */
+    function renderScheduleView() {
+      const doneCount = currentUser.completedDays.length;
+      const pct = ((doneCount / 365) * 100).toFixed(1);
+      const streak = calculateStreak(currentUser.completedDays);
+
+      document.getElementById('sched-stat-pct').textContent = `${pct}%`;
+      document.getElementById('sched-stat-done').textContent = doneCount;
+      document.getElementById('sched-stat-streak').textContent = streak;
+      document.getElementById('sched-progress-bar').style.width = `${pct}%`;
+
+      renderScheduleList();
+    }
+
+    function renderScheduleList() {
+      const keyword = document.getElementById('schedule-search-input').value.trim().toLowerCase();
+      const filter = document.getElementById('schedule-filter-select').value;
+      const container = document.getElementById('schedule-steps-container');
+
+      const stepsMap = {};
+      for (let s = 1; s <= 52; s++) stepsMap[s] = [];
+      SCHEDULE_DAYS.forEach(d => stepsMap[d.step].push(d));
+
+      let html = '';
+      for (let step = 1; step <= 52; step++) {
+        const allDaysInStep = stepsMap[step];
+        const doneInStep = allDaysInStep.filter(d => currentUser.completedDays.includes(d.day)).length;
+
+        const filteredDays = allDaysInStep.filter(d => {
+          const isDone = currentUser.completedDays.includes(d.day);
+          if (filter === 'completed' && !isDone) return false;
+          if (filter === 'unread' && isDone) return false;
+          if (keyword) {
+            const matchDay = `day ${d.day}`.includes(keyword) || String(d.day) === keyword;
+            const matchReading = d.reading.toLowerCase().includes(keyword);
+            const matchFullBook = d.chapters.some(c => c.bookName.includes(keyword));
+            return matchDay || matchReading || matchFullBook;
+          }
+          return true;
+        });
+
+        if (filteredDays.length === 0) continue;
+
+        const isCurrentStep = allDaysInStep.some(d => d.day === currentDay);
+        const openAttr = (keyword || isCurrentStep) ? 'open' : '';
+
+        html += `
+          <details ${openAttr} class="rounded-2xl border themed-card overflow-hidden shadow-xs group">
+            <summary class="px-4 py-3.5 cursor-pointer flex items-center justify-between select-none list-none">
+              <div class="flex items-center gap-2.5">
+                <span class="px-2.5 py-1 rounded-lg themed-accent text-xs font-extrabold">STEP ${step}</span>
+                <span class="text-xs font-semibold themed-muted">${allDaysInStep[0].dateStr.slice(5, 10)} ~ ${allDaysInStep[allDaysInStep.length - 1].dateStr.slice(5, 10)}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold ${doneInStep === allDaysInStep.length ? 'text-emerald-600' : 'themed-muted'}">
+                  ${doneInStep}/${allDaysInStep.length}일 완료
+                </span>
+                <span class="text-xs themed-muted">▼</span>
+              </div>
+            </summary>
+            <div class="px-4 pb-3 pt-1 border-t themed-border divide-y themed-border">
+              ${filteredDays.map(d => {
+                const isDone = currentUser.completedDays.includes(d.day);
+                return `
+                  <div class="py-2.5 flex items-center justify-between gap-2">
+                    <button type="button" onclick="openDayFromSchedule(${d.day})" class="flex-1 text-left flex items-center gap-2.5 min-w-0">
+                      <span class="w-14 shrink-0 text-xs font-extrabold ${isDone ? 'text-emerald-600' : 'text-indigo-600'}">Day ${d.day}</span>
+                      <div class="min-w-0">
+                        <p class="text-xs sm:text-sm font-bold truncate ${isDone ? 'line-through opacity-60' : ''}">${d.reading}</p>
+                        <p class="text-[11px] themed-muted">${d.dateStr}</p>
+                      </div>
+                    </button>
+                    <button type="button" onclick="quickToggleDayFromSchedule(${d.day})"
+                      class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                        isDone
+                          ? 'bg-emerald-100 border-emerald-200 text-emerald-700'
+                          : 'themed-sub hover:opacity-80'
+                      }">
+                      ${isDone ? '✓ 완료' : '체크'}
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </details>
+        `;
+      }
+
+      container.innerHTML = html || `<p class="text-center text-sm themed-muted py-10">검색 조건에 맞는 읽기 일정이 없습니다.</p>`;
+    }
+
+    function openDayFromSchedule(dayNum) {
+      currentDay = dayNum;
+      currentChapterIdx = 0;
+      switchMainTab('today');
+    }
+
+    function quickToggleDayFromSchedule(dayNum) {
+      const idx = currentUser.completedDays.indexOf(dayNum);
+      if (idx >= 0) {
+        currentUser.completedDays.splice(idx, 1);
+      } else {
+        currentUser.completedDays.push(dayNum);
+        currentUser.completedDays.sort((a, b) => a - b);
+        showToast(`Day ${dayNum} 완료 체크!`, 'success');
+      }
+      syncCurrentUserToStorage();
+      updateHeaderStats();
+      populateDayQuickSelect();
+      renderScheduleView();
+    }
+
+    /* ==========================================================================
+       14. TAB 3: 함께 읽는 사람들 (실시간 공동체 리더보드 & 묵상 피드)
+       ========================================================================== */
+    function getMergedGroupMembers() {
+      const localUsers = getAllUsers().filter(u => u.group === currentUser.group);
+      const map = new Map();
+      localUsers.forEach(u => map.set(u.name, u));
+      cloudMembersCache.forEach(cm => {
+        const existing = map.get(cm.name);
+        if (!existing || (cm.completedDays && cm.completedDays.length >= existing.completedDays.length)) {
+          map.set(cm.name, {
+            id: cm.id || cm.name,
+            name: cm.name,
+            group: cm.group,
+            completedDays: cm.completedDays || [],
+            currentDay: cm.currentDay || 1,
+            lastActive: cm.lastActive
+          });
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    function getMergedGroupFeeds() {
+      const localFeeds = getCommunityFeeds().filter(f => f.group === currentUser.group);
+      const map = new Map();
+      localFeeds.forEach(f => map.set(f.id, f));
+      cloudFeedsCache.forEach(cf => map.set(cf.id, cf));
+      return Array.from(map.values()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    }
+
+    function renderCommunityView() {
+      const allUsers = getMergedGroupMembers();
+      const totalMembers = allUsers.length;
+      const avgPct = totalMembers > 0
+        ? (allUsers.reduce((acc, u) => acc + ((u.completedDays?.length || 0) / 365) * 100, 0) / totalMembers).toFixed(1)
+        : '0.0';
+
+      const todayIsoPrefix = new Date().toISOString().slice(0, 10);
+      const activeTodayCount = allUsers.filter(u => u.lastActive && u.lastActive.startsWith(todayIsoPrefix) && (u.completedDays?.length || 0) > 0).length;
+
+      document.getElementById('comm-total-members').textContent = `${totalMembers}명`;
+      document.getElementById('comm-avg-progress').textContent = `${avgPct}%`;
+      document.getElementById('comm-today-done').textContent = `${activeTodayCount}명`;
+
+      const sortedMembers = [...allUsers].sort((a, b) => (b.completedDays?.length || 0) - (a.completedDays?.length || 0));
+      document.getElementById('community-members-list').innerHTML = sortedMembers.map((m, idx) => {
+        const doneLen = m.completedDays?.length || 0;
+        const pct = ((doneLen / 365) * 100).toFixed(1);
+        const streak = calculateStreak(m.completedDays || []);
+        const isMe = m.name === currentUser.name;
+        const curDayLabel = m.currentDay ? `Day ${m.currentDay}` : `Day ${Math.min(365, doneLen + 1)}`;
+        return `
+          <div class="p-3 rounded-xl themed-sub space-y-2 ${isMe ? 'ring-2 ring-indigo-500' : ''}">
+            <div class="flex items-center justify-between text-xs">
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-indigo-600">#${idx + 1}</span>
+                <span class="font-bold">${escapeHtml(m.name)} ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white ml-1">나</span>' : ''}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full themed-card border font-semibold">${curDayLabel} 읽는 중</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] themed-muted">🔥 ${streak}일</span>
+                <span class="font-extrabold">${doneLen}일 (${pct}%)</span>
+              </div>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-200/70 overflow-hidden">
+              <div class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: ${Math.max(2, Number(pct))}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const feeds = getMergedGroupFeeds();
+      const feedContainer = document.getElementById('community-feed-list');
+      if (feeds.length === 0) {
+        feedContainer.innerHTML = `<p class="text-xs themed-muted text-center py-6">아직 등록된 묵상 나눔이 없습니다. 첫 번째 은혜를 나누어보세요!</p>`;
+        return;
+      }
+
+      feedContainer.innerHTML = feeds.slice(0, 40).map(item => {
+        const hasAmened = item.amenBy && item.amenBy.includes(currentUser.name);
+        const timeLabel = formatRelativeTime(item.createdAt);
+        return `
+          <div class="p-3.5 rounded-2xl themed-sub space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-xs">${escapeHtml(item.userName)}</span>
+                <span class="px-2 py-0.5 rounded-md themed-accent text-[11px] font-bold">Day ${item.day} · ${escapeHtml(item.reading)}</span>
+              </div>
+              <span class="text-[11px] themed-muted">${timeLabel}</span>
+            </div>
+            ${item.note
+              ? `<p class="text-xs sm:text-sm leading-relaxed break-keep">${escapeHtml(item.note)}</p>`
+              : `<p class="text-xs themed-muted italic">오늘의 말씀 통독을 완료했습니다! ✅</p>`
+            }
+            <div class="flex justify-end pt-1">
+              <button type="button" onclick="toggleAmen('${item.id}')"
+                class="px-3 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1 ${
+                  hasAmened
+                    ? 'bg-amber-100 border-amber-300 text-amber-800'
+                    : 'themed-card hover:opacity-80'
+                }">
+                <span>🙏 아멘</span>
+                <span>${item.amens || 0}</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleAmen(feedId) {
+      const feeds = getMergedGroupFeeds();
+      const target = feeds.find(f => f.id === feedId);
+      if (!target) return;
+      if (!target.amenBy) target.amenBy = [];
+
+      const idx = target.amenBy.indexOf(currentUser.name);
+      if (idx >= 0) {
+        target.amenBy.splice(idx, 1);
+        target.amens = Math.max(0, (target.amens || 1) - 1);
+      } else {
+        target.amenBy.push(currentUser.name);
+        target.amens = (target.amens || 0) + 1;
+      }
+
+      const localFeeds = getCommunityFeeds();
+      const lIdx = localFeeds.findIndex(f => f.id === feedId);
+      if (lIdx >= 0) localFeeds[lIdx] = target;
+      else localFeeds.unshift(target);
+      saveCommunityFeeds(localFeeds);
+
+      if (bcChannel) bcChannel.postMessage({ type: 'SYNC_UPDATE', group: currentUser.group });
+      if (window.cloudSync && window.cloudSync.enabled && window.cloudSync.pushFeed) {
+        window.cloudSync.pushFeed(target);
+      }
+      renderCommunityView();
+    }
+
+    /* ==========================================================================
+       15. 데이터 백업 / 복원 모달 기능
+       ========================================================================== */
+    function openDataModal() {
+      document.getElementById('data-modal').classList.remove('hidden');
+    }
+
+    function closeDataModal() {
+      document.getElementById('data-modal').classList.add('hidden');
+    }
+
+    function exportUserDataJSON() {
+      if (!currentUser) return;
+      const payload = {
+        app: '2027_MCHEYNE_BIBLE_APP',
+        exportedAt: new Date().toISOString(),
+        user: currentUser
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `2027맥체인_${currentUser.name}_진도백업.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('통독 진도 백업 파일이 다운로드되었습니다.', 'success');
+    }
+
+    document.getElementById('json-restore-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data.user || !Array.isArray(data.user.completedDays)) {
+          throw new Error('올바른 2027 맥체인수업 백업 파일이 아닙니다.');
+        }
+        currentUser.completedDays = [...new Set(data.user.completedDays)].sort((a, b) => a - b);
+        currentUser.reflections = { ...currentUser.reflections, ...(data.user.reflections || {}) };
+        syncCurrentUserToStorage();
+        updateHeaderStats();
+        populateDayQuickSelect();
+        renderTodayView();
+        closeDataModal();
+        showToast(`성공! 총 ${currentUser.completedDays.length}일 진도가 복원되었습니다.`, 'success');
+      } catch (err) {
+        showToast(err.message || 'JSON 복원 실패', 'error');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    /* ==========================================================================
+       16. 유틸리티 (토스트 메시지, 시간 포맷, XSS 방지)
+       ========================================================================== */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-lg text-xs font-bold transition-all duration-300 transform translate-y-0 opacity-100 pointer-events-auto`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function formatRelativeTime(isoStr) {
+      if (!isoStr) return '';
+      const diffSec = Math.floor((Date.now() - new Date(isoStr).getTime()) / 1000);
+      if (diffSec < 60) return '방금 전';
+      if (diffSec < 3600) return `${Math.floor(diffSec / 60)}분 전`;
+      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}시간 전`;
+      return `${Math.floor(diffSec / 86400)}일 전`;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* ==========================================================================
+       17. 앱 초기화 부트스트랩 (URL ?group= 파라미터 자동 감지 포함)
+       ========================================================================== */
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadPrefs();
+
+      // URL 쿼리 파라미터(?group=...) 확인
+      const params = new URLSearchParams(window.location.search);
+      const inviteGroup = params.get('group');
+      if (inviteGroup) {
+        document.getElementById('login-group').value = inviteGroup.toUpperCase();
+      }
+
+      try {
+        await initIndexedDB();
+        const meta = await loadAllChaptersFromDBIntoMemory();
+        updateBibleStatusUI(meta);
+      } catch (err) {
+        MEMORY_BIBLE_CACHE = parseEasyBibleRawText(BUILTIN_EASY_BIBLE_RAW);
+        updateBibleStatusUI(null);
+      }
+
+      const savedUserId = localStorage.getItem(STORAGE_KEY_CURRENT_USER);
+      const users = getAllUsers();
+      if (savedUserId) {
+        const found = users.find(u => u.id === savedUserId);
+        if (found) {
+          if (inviteGroup && found.group !== inviteGroup.toUpperCase()) {
+            found.group = inviteGroup.toUpperCase();
+          }
+          currentUser = found;
+          ensureSeedCommunityData(currentUser.group);
+          enterMainApp();
+          return;
+        }
+      }
+      renderExistingUsersOnAuth();
+    });
+  </script>
+</body>
+</html>
